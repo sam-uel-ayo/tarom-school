@@ -18,6 +18,11 @@ export const metadata: Metadata = {
   description: 'Official results management and online student portal for Tarom Private School, Oyo.',
   keywords: ['Tarom Private School', 'Oyo', 'School Portal', 'Check Results', 'Report Card'],
   authors: [{ name: 'Tarom Private School' }],
+  icons: {
+    icon: '/logo.png',
+    shortcut: '/logo.png',
+    apple: '/logo.png',
+  },
 };
 
 export default function RootLayout({

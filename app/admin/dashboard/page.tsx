@@ -147,36 +147,36 @@ export default function AdminDashboardPage() {
         
         {/* Top Header Bar */}
         <header className="bg-white border-b border-gray-100 sticky top-0 z-30 shadow-sm">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 md:py-0 md:h-18 flex flex-col md:flex-row md:items-center md:justify-between gap-4 md:gap-0">
             <div className="flex items-center gap-3">
               <img
                 src={logoUrl}
                 alt="Tarom Logo"
-                className="h-10 w-10 object-contain"
+                className="h-10 w-10 shrink-0 object-contain"
               />
               <div>
-                <h1 className="text-lg font-black text-gray-900 leading-tight">
+                <h1 className="text-base md:text-lg font-black text-gray-900 leading-tight">
                   {schoolName.toUpperCase()}
                 </h1>
-                <p className="text-[10px] uppercase font-extrabold tracking-widest text-school-primary mt-0.5">
+                <p className="text-[9px] md:text-[10px] uppercase font-extrabold tracking-widest text-school-primary mt-0.5">
                   School Manager Admin Portal
                 </p>
               </div>
             </div>
             
-            <div className="flex items-center gap-3">
+            <div className="flex items-center justify-between md:justify-end gap-3 w-full md:w-auto">
               <button
                 onClick={handleRefresh}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-700 rounded-lg text-xs font-bold transition-all active:scale-95 shadow-sm"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-700 rounded-lg text-xs font-bold transition-all active:scale-95 shadow-sm flex-1 md:flex-none"
                 title="Synchronize database values"
               >
-                <svg className="w-3.5 h-3.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 7.89M9 11l3-3 3 3" />
+                <svg className="w-3.5 h-3.5 text-gray-500 shrink-0 animate-hover-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
                 </svg>
-                Sync Data
+                <span>Sync Data</span>
               </button>
               
-              <Button type="button" variant="outline" className="py-2 text-xs" onClick={handleLogout}>
+              <Button type="button" variant="outline" className="py-2 text-xs flex-1 md:flex-none" onClick={handleLogout}>
                 Sign Out
               </Button>
             </div>
@@ -188,24 +188,24 @@ export default function AdminDashboardPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             
             {/* Sidebar Navigation */}
-            <aside className="lg:col-span-3 bg-white border border-gray-100 rounded-2xl p-4 shadow-sm space-y-1.5">
-              <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider px-3 mb-2 block">Manager Menu</span>
+            <aside className="lg:col-span-3 bg-white border border-gray-100 rounded-2xl p-2 lg:p-4 shadow-sm flex flex-row lg:flex-col overflow-x-auto lg:overflow-x-visible gap-1.5 scrollbar-none shrink-0 w-full lg:w-auto">
+              <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider px-3 mb-2 hidden lg:block">Manager Menu</span>
               {menuItems.map((item) => {
                 const isActive = activeTab === item.id;
                 return (
                   <button
                     key={item.id}
                     onClick={() => setActiveTab(item.id as TabType)}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition-all ${
+                    className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs lg:text-sm font-bold transition-all whitespace-nowrap lg:whitespace-normal shrink-0 flex-1 lg:flex-none justify-center lg:justify-start ${
                       isActive
-                        ? 'bg-school-primary text-white shadow-md shadow-school-primary/10'
+                        ? 'bg-school-primary text-white shadow-sm'
                         : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
                     }`}
                   >
-                    <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-4 h-4 lg:w-5 lg:h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d={item.icon} />
                     </svg>
-                    {item.label}
+                    <span>{item.label}</span>
                   </button>
                 );
               })}

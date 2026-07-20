@@ -19,16 +19,16 @@ interface PDFLinksListProps {
   isLoading: boolean;
 }
 
-// Converts a Google Drive view link into a direct download link
+// Converts a Google Drive view link into a local API proxy download link
 function getDownloadUrl(driveUrl: string): string {
   if (!driveUrl) return '';
   const fileDMatch = driveUrl.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
   if (fileDMatch && fileDMatch[1]) {
-    return `https://drive.google.com/uc?export=download&id=${fileDMatch[1]}`;
+    return `/api/download?id=${fileDMatch[1]}`;
   }
   const idMatch = driveUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
   if (idMatch && idMatch[1]) {
-    return `https://drive.google.com/uc?export=download&id=${idMatch[1]}`;
+    return `/api/download?id=${idMatch[1]}`;
   }
   return driveUrl; // Fallback
 }

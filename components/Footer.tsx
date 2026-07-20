@@ -99,9 +99,8 @@ export default function Footer() {
       </div>
 
       {/* Footer Bottom copyright stripe */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-gray-800 pt-8 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-gray-800 pt-8 text-center text-xs">
         <p>Copyright &copy; {new Date().getFullYear()} {schoolName}. All rights reserved.</p>
-        <p className="text-gray-600">Portal powered by </p>
       </div>
     </footer>
   );
