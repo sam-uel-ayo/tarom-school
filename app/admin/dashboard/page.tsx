@@ -9,6 +9,7 @@ import CommentsForm from '@/components/admin/CommentsForm';
 import PDFControls from '@/components/admin/PDFControls';
 import PDFLinksList from '@/components/admin/PDFLinksList';
 import StudentBioForm from '@/components/admin/StudentBioForm';
+import FeeManager from '@/components/admin/FeeManager';
 import Button from '@/components/ui/Button';
 
 interface Student {
@@ -42,7 +43,7 @@ interface Summary {
   pdfGeneratedAt: string;
 }
 
-type TabType = 'students' | 'reviewer' | 'comments' | 'actions' | 'pdfs';
+type TabType = 'students' | 'reviewer' | 'comments' | 'fees' | 'actions' | 'pdfs';
 
 export default function AdminDashboardPage() {
   const router = useRouter();
@@ -137,6 +138,7 @@ export default function AdminDashboardPage() {
     { id: 'students', label: 'Student Directory', icon: 'M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z' },
     { id: 'reviewer', label: 'Review Results', icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01' },
     { id: 'comments', label: 'Comments & Attendance', icon: 'M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z' },
+    { id: 'fees', label: 'Next Term Fees', icon: 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z' },
     { id: 'actions', label: 'Result Actions', icon: 'M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z' },
     { id: 'pdfs', label: 'Report Cards', icon: 'M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z' },
   ];
@@ -229,6 +231,10 @@ export default function AdminDashboardPage() {
 
               {activeTab === 'comments' && (
                 <CommentsForm students={students} />
+              )}
+
+              {activeTab === 'fees' && (
+                <FeeManager />
               )}
 
               {activeTab === 'actions' && (

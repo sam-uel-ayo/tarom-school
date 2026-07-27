@@ -24,7 +24,7 @@ const SCHOOL_NAME = 'Tarom Private School';
 const SCHOOL_ADDRESS = 'Zone 6, Agodongbo Area, Araromi, Oyo';
 const SCHOOL_PHONE = '';
 const SCHOOL_EMAIL = '';
-const SCHOOL_LOGO_URL = 'https://drive.google.com/uc?id=1IsoYTk29spbVQwOuFFoCZ-vxyfCl5AgQ';
+const SCHOOL_LOGO_URL = 'https://drive.google.com/uc?id=1YCoRe5yFoNYuAqVARWkluIZwKn5ZCLaU';
 const SCHOOL_PRIMARY_COLOR = '#006400';
 const SCHOOL_SECONDARY_COLOR = '#FFD700';
 const SESSION = '2025/2026';
@@ -57,6 +57,8 @@ function doGet(e) {
       result = getResults(e.parameter.term);
     } else if (action === 'getSummaries') {
       result = getSummaries();
+    } else if (action === 'getFeeItems') {
+      result = getFeeItems(e.parameter.term, e.parameter.className);
     } else if (action === 'compute') {
       result = computeResults();
     } else if (action === 'generatePDF') {
@@ -96,6 +98,8 @@ function doPost(e) {
       result = saveStudent(data);
     } else if (action === 'saveComments') {
       result = saveComments(data);
+    } else if (action === 'saveFeeItems') {
+      result = saveFeeItems(data);
     } else {
       result = { success: false, error: 'Unknown action: ' + action };
     }

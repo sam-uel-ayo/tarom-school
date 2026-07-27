@@ -34,6 +34,7 @@ export default function CommentsForm({ students }: CommentsFormProps) {
   const [timesOpened, setTimesOpened] = useState<string>('0');
   const [teacherComment, setTeacherComment] = useState<string>('');
   const [principalComment, setPrincipalComment] = useState<string>('');
+  const [nextTermBegins, setNextTermBegins] = useState<string>('');
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
@@ -66,6 +67,7 @@ export default function CommentsForm({ students }: CommentsFormProps) {
           setTimesOpened(String(record.timesOpened || 0));
           setTeacherComment(record.teacherComment || '');
           setPrincipalComment(record.principalComment || '');
+          setNextTermBegins(record.nextTermBegins || '');
           showToast('Loaded details from database.', 'success');
         } else {
           // Defaults if no summary row exists
@@ -73,6 +75,7 @@ export default function CommentsForm({ students }: CommentsFormProps) {
           setTimesOpened('0');
           setTeacherComment('');
           setPrincipalComment('');
+          setNextTermBegins('');
           showToast('No record found. Ready to enter new details.', 'success');
         }
       } else {
@@ -113,6 +116,7 @@ export default function CommentsForm({ students }: CommentsFormProps) {
           timesOpened: openedNum,
           teacherComment: teacherComment.trim(),
           principalComment: principalComment.trim(),
+          nextTermBegins: nextTermBegins.trim(),
         }),
       });
 
@@ -196,6 +200,18 @@ export default function CommentsForm({ students }: CommentsFormProps) {
                   onChange={(e) => setTimesOpened(e.target.value)}
                   disabled={isSaving}
                   required
+                />
+              </div>
+
+              {/* Next Term Begins */}
+              <div>
+                <Input
+                  label="Next Term Begins Date"
+                  type="text"
+                  placeholder="e.g. 9th September, 2025"
+                  value={nextTermBegins}
+                  onChange={(e) => setNextTermBegins(e.target.value)}
+                  disabled={isSaving}
                 />
               </div>
 

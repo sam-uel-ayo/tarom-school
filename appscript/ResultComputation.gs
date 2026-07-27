@@ -216,7 +216,8 @@ function updateTermSummariesSheet(term, summariesArray) {
         '', // Teacher Comment
         '', // Principal Comment
         '', // PDF URL
-        ''  // PDF Generated At
+        '', // PDF Generated At
+        ''  // Next Term Begins Date (Col M)
       ]);
     }
   });

@@ -108,7 +108,8 @@ function getSummaries() {
       teacherComment: String(row[8] || '').trim(),
       principalComment: String(row[9] || '').trim(),
       pdfUrl: String(row[10] || '').trim(),
-      pdfGeneratedAt: formatDateTimeHelper(row[11])
+      pdfGeneratedAt: formatDateTimeHelper(row[11]),
+      nextTermBegins: String(row[12] || '').trim()
     });
   }
   return summaries;
@@ -222,6 +223,7 @@ function saveComments(data) {
   const principalComment = String(data.principalComment || '').trim();
   const timesPresent = Number(data.timesPresent) || 0;
   const timesOpened = Number(data.timesOpened) || 0;
+  const nextTermBegins = String(data.nextTermBegins || '').trim();
 
   const sheet = getSheetByName('Term_Summaries');
   const values = sheet.getDataRange().getValues();
@@ -236,11 +238,12 @@ function saveComments(data) {
   }
 
   if (targetRowIndex !== -1) {
-    // Update columns: Present(7), Opened(8), TeacherComment(9), PrincipalComment(10)
+    // Update columns: Present(7), Opened(8), TeacherComment(9), PrincipalComment(10), NextTermBegins(13)
     sheet.getRange(targetRowIndex, 7).setValue(timesPresent);
     sheet.getRange(targetRowIndex, 8).setValue(timesOpened);
     sheet.getRange(targetRowIndex, 9).setValue(teacherComment);
     sheet.getRange(targetRowIndex, 10).setValue(principalComment);
+    sheet.getRange(targetRowIndex, 13).setValue(nextTermBegins);
   } else {
     // Append a new row with blanks in between
     sheet.appendRow([
@@ -255,9 +258,130 @@ function saveComments(data) {
       teacherComment,
       principalComment,
       '', // pdfUrl
-      ''  // pdfGeneratedAt
+      '', // pdfGeneratedAt
+      nextTermBegins // Col M
     ]);
   }
+
+  return { success: true };
+}
+
+/**
+ * Helper to determine the next class for a student upon promotion (Term 3 -> Term 1 next session)
+ */
+function getNextClass(currentClass) {
+  if (!currentClass) return '';
+  const c = String(currentClass).trim();
+  
+  const classOrder = [
+    'Creche', 'Toddler',
+    'Nursery 1', 'Nursery 2', 'Nursery 3',
+    'KG 1', 'KG 2',
+    'Primary 1', 'Primary 2', 'Primary 3', 'Primary 4', 'Primary 5', 'Primary 6',
+    'Basic 1', 'Basic 2', 'Basic 3', 'Basic 4', 'Basic 5', 'Basic 6', 'Basic 7', 'Basic 8', 'Basic 9',
+    'JSS 1', 'JSS 2', 'JSS 3',
+    'SSS 1', 'SSS 2', 'SSS 3'
+  ];
+
+  const idx = classOrder.findIndex(item => item.toLowerCase() === c.toLowerCase());
+  if (idx !== -1 && idx < classOrder.length - 1) {
+    return classOrder[idx + 1];
+  }
+
+  const match = c.match(/^(.*?)\s*(\d+)$/);
+  if (match) {
+    const prefix = match[1];
+    const num = parseInt(match[2], 10);
+    return (prefix + ' ' + (num + 1)).trim();
+  }
+
+  return c;
+}
+
+/**
+ * Returns fee items for a given term and optional class name from FeeItems tab.
+ * Structure of FeeItems tab: Column A: Term, Column B: Class, Column C: Fee Item Name, Column D: Amount, Column E: Active
+ */
+function getFeeItems(term, className) {
+  let sheet;
+  try {
+    sheet = getSheetByName('FeeItems');
+  } catch (e) {
+    return [];
+  }
+  const values = sheet.getDataRange().getValues();
+  if (values.length === 0) return [];
+
+  const startIndex = getSheetStartIndex(values);
+  if (values.length <= startIndex) return [];
+
+  const targetTerm = Number(term);
+  const targetClassLower = String(className || '').trim().toLowerCase();
+
+  const items = [];
+  for (let i = startIndex; i < values.length; i++) {
+    const row = values[i];
+    if (row[0] === '' || row[0] === null || row[0] === undefined) continue;
+
+    const rowTerm = Number(row[0]);
+    const rowClass = String(row[1] || 'All Classes').trim();
+    const rowClassLower = rowClass.toLowerCase();
+
+    if (rowTerm === targetTerm) {
+      if (
+        !targetClassLower ||
+        rowClassLower === targetClassLower ||
+        rowClassLower === 'all classes' ||
+        rowClassLower === 'all' ||
+        rowClassLower === ''
+      ) {
+        items.push({
+          term: rowTerm,
+          className: rowClass,
+          name: String(row[2] || '').trim(),
+          amount: Number(row[3]) || 0,
+          active: row[4] === true || String(row[4]).trim().toUpperCase() === 'TRUE'
+        });
+      }
+    }
+  }
+  return items;
+}
+
+/**
+ * Saves (replaces) all fee items for a specific term and class
+ */
+function saveFeeItems(data) {
+  const term = Number(data.term);
+  const className = String(data.className || 'All Classes').trim();
+  const items = data.items || []; // Array of { name, amount, active }
+
+  const ss = SpreadsheetApp.openById(SHEET_ID);
+  let sheet = ss.getSheetByName('FeeItems');
+  if (!sheet) {
+    sheet = ss.insertSheet('FeeItems');
+    sheet.appendRow(['Term', 'Class', 'Fee Item Name', 'Amount', 'Active']);
+  }
+
+  const values = sheet.getDataRange().getValues();
+  // Delete existing rows for this (term, className) in reverse
+  for (let i = values.length - 1; i >= 1; i--) {
+    if (Number(values[i][0]) === term && String(values[i][1]).trim().toLowerCase() === className.toLowerCase()) {
+      sheet.deleteRow(i + 1);
+    }
+  }
+
+  // Append new items
+  items.forEach(item => {
+    if (!item.name || !String(item.name).trim()) return;
+    sheet.appendRow([
+      term,
+      className,
+      String(item.name).trim(),
+      Number(item.amount) || 0,
+      item.active !== false
+    ]);
+  });
 
   return { success: true };
 }
