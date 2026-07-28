@@ -55,6 +55,8 @@ function doGet(e) {
       result = getStudents();
     } else if (action === 'getResults') {
       result = getResults(e.parameter.term);
+    } else if (action === 'getSubjects') {
+      result = getSubjects();
     } else if (action === 'getSummaries') {
       result = getSummaries();
     } else if (action === 'getFeeItems') {
@@ -94,6 +96,8 @@ function doPost(e) {
 
     if (action === 'saveResults') {
       result = saveResults(data);
+    } else if (action === 'deleteSubjectResult') {
+      result = deleteSubjectResult(data);
     } else if (action === 'saveStudent') {
       result = saveStudent(data);
     } else if (action === 'saveComments') {

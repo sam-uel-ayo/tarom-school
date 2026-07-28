@@ -3,7 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import StudentSelector from './StudentSelector';
 import TermSelector from './TermSelector';
+import ClassSelector from './ClassSelector';
 import SubjectResultRow, { SubjectScore } from './SubjectResultRow';
+import ClassSubjectMatrix from './ClassSubjectMatrix';
 import SignatureUpload from './SignatureUpload';
 import Card from '../ui/Card';
 import Button from '../ui/Button';
@@ -15,20 +17,25 @@ interface Student {
 }
 
 export default function ResultsForm() {
+  const [activeTab, setActiveTab] = useState<'bySubject' | 'byStudent'>('bySubject');
+
   const [students, setStudents] = useState<Student[]>([]);
+  const [fetchedSubjects, setFetchedSubjects] = useState<string[]>([]);
+  const [selectedClassFilter, setSelectedClassFilter] = useState<string>('ALL');
+
+  // Single Student state
   const [selectedStudent, setSelectedStudent] = useState<string>('');
   const [selectedTerm, setSelectedTerm] = useState<number>(1);
-  
   const [scores, setScores] = useState<SubjectScore[]>([]);
   const [signature, setSignature] = useState<string>('');
-  
+
   const [isLoadingStudents, setIsLoadingStudents] = useState<boolean>(true);
   const [isLoadingResults, setIsLoadingResults] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
-  
+
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'warning' } | null>(null);
 
-  // Show temporary toast
+  // Show toast feedback
   const showToast = (message: string, type: 'success' | 'error' | 'warning') => {
     setToast({ message, type });
     setTimeout(() => {
@@ -36,28 +43,46 @@ export default function ResultsForm() {
     }, 5000);
   };
 
-  // Fetch students on mount
+  // Load students and existing subjects on mount
   useEffect(() => {
-    async function fetchStudents() {
+    async function loadInitialData() {
       try {
         setIsLoadingStudents(true);
-        const res = await fetch('/api/sheets?action=getStudents');
-        const data = await res.json();
-        if (Array.isArray(data)) {
-          setStudents(data);
+        const [studentsRes, subjectsRes] = await Promise.all([
+          fetch('/api/sheets?action=getStudents'),
+          fetch('/api/sheets?action=getSubjects'),
+        ]);
+
+        const studentsData = await studentsRes.json();
+        if (Array.isArray(studentsData)) {
+          setStudents(studentsData);
         } else {
           showToast('Failed to parse students list.', 'error');
         }
+
+        try {
+          const subjectsData = await subjectsRes.json();
+          if (Array.isArray(subjectsData)) {
+            setFetchedSubjects(subjectsData);
+          }
+        } catch (e) {
+          // ignore subject fetch error
+        }
       } catch (err) {
-        showToast('Error loading students from server.', 'error');
+        showToast('Error connecting to school portal.', 'error');
       } finally {
         setIsLoadingStudents(false);
       }
     }
-    fetchStudents();
+    loadInitialData();
   }, []);
 
-  // Sync form with localStorage when student/term changes
+  // Filter students by selected class dropdown
+  const filteredStudents = selectedClassFilter === 'ALL'
+    ? students
+    : students.filter((s) => s.className.toLowerCase() === selectedClassFilter.toLowerCase());
+
+  // Restore draft from local storage when student or term changes
   useEffect(() => {
     if (!selectedStudent) return;
     
@@ -67,16 +92,13 @@ export default function ResultsForm() {
     if (cached) {
       try {
         const parsed = JSON.parse(cached);
-        setScores(parsed.scores || []);
-        setSignature(parsed.signature || '');
-        showToast('Restored unsaved draft from local storage.', 'warning');
+        if (parsed.scores && parsed.scores.length > 0) {
+          setScores(parsed.scores);
+          if (parsed.signature) setSignature(parsed.signature);
+        }
       } catch (e) {
-        // Bad cache, do nothing
+        // Bad cache, ignore
       }
-    } else {
-      // Clear current form if no cache
-      setScores([]);
-      setSignature('');
     }
   }, [selectedStudent, selectedTerm]);
 
@@ -108,13 +130,33 @@ export default function ResultsForm() {
     saveToLocal(updated, signature);
   };
 
-  const handleRemoveSubject = (index: number) => {
+  const handleRemoveSubject = async (index: number) => {
+    const target = scores[index];
     const updated = scores.filter((_, i) => i !== index);
     setScores(updated);
     saveToLocal(updated, signature);
+
+    // If removing an existing subject from server, call deleteSubjectResult
+    if (target.subject && selectedStudent) {
+      try {
+        await fetch('/api/sheets', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'deleteSubjectResult',
+            term: selectedTerm,
+            studentId: selectedStudent,
+            subject: target.subject,
+          }),
+        });
+        showToast(`Removed subject ${target.subject}`, 'warning');
+      } catch (e) {
+        // ignore network error
+      }
+    }
   };
 
-  // Load existing results from backend
+  // Load existing results from backend for selected student
   const handleLoadResults = async () => {
     if (!selectedStudent) {
       showToast('Please select a student first.', 'error');
@@ -127,7 +169,6 @@ export default function ResultsForm() {
       const data = await res.json();
       
       if (Array.isArray(data)) {
-        // Filter rows for the selected student
         const studentResults = data.filter((r: any) => r.studentId === selectedStudent);
         
         if (studentResults.length > 0) {
@@ -139,24 +180,19 @@ export default function ResultsForm() {
             exam: r.exam
           }));
           
-          // Get signature if present in any row
           const firstWithSig = studentResults.find((r: any) => r.signatureBase64);
           const loadedSig = firstWithSig ? firstWithSig.signatureBase64 : '';
           
           setScores(loadedScores);
-          setSignature(loadedSig);
+          if (loadedSig) setSignature(loadedSig);
           
-          // Cache loaded data
-          saveToLocal(loadedScores, loadedSig);
-          showToast(`Successfully loaded results for student.`, 'success');
+          saveToLocal(loadedScores, loadedSig || signature);
+          showToast(`Loaded ${studentResults.length} subjects for student.`, 'success');
         } else {
-          // Initialize with 5 blank rows
-          const defaultRows = Array(5).fill(null).map(() => ({
-            subject: '', test: '', note: '', assignment: '', exam: ''
-          }));
+          // Initialize with 1 empty row
+          const defaultRows: SubjectScore[] = [{ subject: '', test: '', note: '', assignment: '', exam: '' }];
           setScores(defaultRows);
-          setSignature('');
-          showToast('No results found. Started with fresh rows.', 'warning');
+          showToast('No existing scores found for student. Started fresh row.', 'warning');
         }
       } else {
         showToast('Failed to load existing results from server.', 'error');
@@ -168,7 +204,7 @@ export default function ResultsForm() {
     }
   };
 
-  // Validate values before saving
+  // Validate values before saving single student
   const validateForm = () => {
     if (scores.length === 0) {
       showToast('Please add at least one subject.', 'error');
@@ -216,16 +252,8 @@ export default function ResultsForm() {
     }
     if (!validateForm()) return;
 
-    if (!signature) {
-      const confirmSaveWithoutSig = window.confirm(
-        'Warning: No signature has been uploaded. Do you want to save without a signature?'
-      );
-      if (!confirmSaveWithoutSig) return;
-    }
-
     try {
       setIsSaving(true);
-      // Map rows including signature
       const subjectsPayload = scores.map((s) => ({
         subject: s.subject.trim(),
         test: Number(s.test) || 0,
@@ -249,8 +277,7 @@ export default function ResultsForm() {
       const data = await response.json();
 
       if (data.success) {
-        showToast('Results saved successfully!', 'success');
-        // Clear local storage cache on success
+        showToast('Student subject scores saved successfully!', 'success');
         const localKey = `results_${selectedStudent}_${selectedTerm}`;
         localStorage.removeItem(localKey);
       } else {
@@ -264,12 +291,13 @@ export default function ResultsForm() {
   };
 
   const selectedStudentInfo = students.find(s => s.studentId === selectedStudent);
+  const availableClasses = Array.from(new Set(students.map((s) => s.className))).filter(Boolean);
 
   return (
     <div className="space-y-6">
       {/* Toast Alert */}
       {toast && (
-        <div className={`fixed bottom-5 right-5 z-50 rounded-xl p-4 shadow-lg text-sm font-semibold transition-all duration-300 transform translate-y-0 ${
+        <div className={`fixed bottom-5 right-5 z-50 rounded-xl p-4 shadow-xl text-sm font-bold transition-all duration-300 transform translate-y-0 max-w-sm ${
           toast.type === 'success' ? 'bg-green-600 text-white' :
           toast.type === 'error' ? 'bg-red-600 text-white' : 'bg-amber-500 text-gray-900'
         }`}>
@@ -277,107 +305,181 @@ export default function ResultsForm() {
         </div>
       )}
 
-      {/* Selectors Card */}
-      <Card title="Selection Panel" subtitle="Identify the student and term to manage grades">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
-          {isLoadingStudents ? (
-            <div className="col-span-3 flex justify-center py-4">
-              <div className="h-6 w-6 animate-spin rounded-full border-2 border-school-primary border-t-transparent"></div>
-              <span className="ml-2 text-sm text-gray-500">Loading student records...</span>
-            </div>
-          ) : (
-            <>
-              <div className="md:col-span-1">
-                <StudentSelector
-                  students={students}
-                  value={selectedStudent}
-                  onChange={setSelectedStudent}
-                  disabled={isLoadingResults || isSaving}
-                />
-              </div>
-              <div className="md:col-span-1">
-                <TermSelector
-                  value={selectedTerm}
-                  onChange={setSelectedTerm}
-                  disabled={isLoadingResults || isSaving}
-                />
-              </div>
-              <div className="md:col-span-1">
-                <Button
-                  type="button"
-                  variant="primary"
-                  className="w-full"
-                  onClick={handleLoadResults}
-                  isLoading={isLoadingResults}
-                  disabled={!selectedStudent || isSaving}
-                >
-                  Load Student Results
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
-      </Card>
-
-      {/* Scores Input form */}
-      {selectedStudent && scores.length > 0 && (
-        <form onSubmit={handleSaveResults} className="space-y-6">
-          <Card 
-            title={`Result entry — ${selectedStudentInfo?.fullName || selectedStudent}`}
-            subtitle={`${selectedStudentInfo?.className || ''} | Term ${selectedTerm} Results`}
-            headerAction={
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleAddSubject}
-                disabled={isSaving}
-              >
-                + Add Subject Row
-              </Button>
-            }
+      {/* Mode Switcher Tabs */}
+      <div className="bg-white border border-gray-100 p-2 rounded-2xl shadow-sm flex flex-col sm:flex-row justify-between items-center gap-2">
+        <div className="flex bg-gray-100/80 p-1 rounded-xl w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => setActiveTab('bySubject')}
+            className={`flex-1 sm:flex-initial px-5 py-2.5 rounded-lg text-xs font-black transition-all ${
+              activeTab === 'bySubject'
+                ? 'bg-school-primary text-white shadow-md'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
           >
-            <div className="space-y-4">
-              {scores.map((score, index) => (
-                <SubjectResultRow
-                  key={index}
-                  index={index}
-                  score={score}
-                  onChange={handleScoreChange}
-                  onRemove={handleRemoveSubject}
-                  disabled={isSaving}
-                />
-              ))}
+            Fill by Subject (Class-wide)
+          </button>
 
-              <div className="border-t border-gray-100 pt-6 mt-6">
-                <SignatureUpload
-                  value={signature}
-                  onChange={handleSignatureChange}
-                  disabled={isSaving}
-                />
-              </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('byStudent')}
+            className={`flex-1 sm:flex-initial px-5 py-2.5 rounded-lg text-xs font-black transition-all ${
+              activeTab === 'byStudent'
+                ? 'bg-school-primary text-white shadow-md'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            Fill by Student
+          </button>
+        </div>
+      </div>
 
-              <div className="border-t border-gray-100 pt-6 mt-6 flex justify-end gap-3">
+      {/* TAB 1: Fill by Subject (Class-wide Matrix) */}
+      {activeTab === 'bySubject' && (
+        <ClassSubjectMatrix
+          students={students}
+          fetchedSubjects={fetchedSubjects}
+          showToast={showToast}
+        />
+      )}
+
+      {/* TAB 2: Fill by Student */}
+      {activeTab === 'byStudent' && (
+        <div className="space-y-6">
+          {/* Selectors Card */}
+          <Card title="Student Selection Panel" subtitle="Identify the student and term to manage grades">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end">
+              {isLoadingStudents ? (
+                <div className="col-span-4 flex justify-center py-4">
+                  <div className="h-6 w-6 animate-spin rounded-full border-2 border-school-primary border-t-transparent"></div>
+                  <span className="ml-2 text-sm text-gray-500">Loading student records...</span>
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <TermSelector
+                      value={selectedTerm}
+                      onChange={setSelectedTerm}
+                      disabled={isLoadingResults || isSaving}
+                    />
+                  </div>
+
+                  <div>
+                    <ClassSelector
+                      value={selectedClassFilter}
+                      onChange={setSelectedClassFilter}
+                      availableClasses={availableClasses}
+                      allowAll={true}
+                      disabled={isLoadingResults || isSaving}
+                      label="Filter Class"
+                    />
+                  </div>
+
+                  <div>
+                    <StudentSelector
+                      students={filteredStudents}
+                      value={selectedStudent}
+                      onChange={setSelectedStudent}
+                      disabled={isLoadingResults || isSaving}
+                    />
+                  </div>
+
+                  <div>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      className="w-full h-[46px]"
+                      onClick={handleLoadResults}
+                      isLoading={isLoadingResults}
+                      disabled={!selectedStudent || isSaving}
+                    >
+                      Load Student Marks
+                    </Button>
+                  </div>
+                </>
+              )}
+            </div>
+          </Card>
+
+          {/* Scores Input form */}
+          {selectedStudent && scores.length > 0 && (
+            <form onSubmit={handleSaveResults} className="space-y-6 pb-20 sm:pb-0">
+              <Card 
+                title={`Result Entry — ${selectedStudentInfo?.fullName || selectedStudent}`}
+                subtitle={`${selectedStudentInfo?.className || ''} | Term ${selectedTerm} Results`}
+                headerAction={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleAddSubject}
+                    disabled={isSaving}
+                    className="text-xs font-bold"
+                  >
+                    + Add Subject Row
+                  </Button>
+                }
+              >
+                <div className="space-y-4">
+                  {scores.map((score, index) => (
+                    <SubjectResultRow
+                      key={index}
+                      index={index}
+                      score={score}
+                      onChange={handleScoreChange}
+                      onRemove={handleRemoveSubject}
+                      disabled={isSaving}
+                      fetchedSubjects={fetchedSubjects}
+                    />
+                  ))}
+
+                  <div className="border-t border-gray-100 pt-6 mt-6">
+                    <SignatureUpload
+                      value={signature}
+                      onChange={handleSignatureChange}
+                      disabled={isSaving}
+                    />
+                  </div>
+
+                  <div className="border-t border-gray-100 pt-6 mt-6 hidden sm:flex justify-end gap-3">
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      className="px-8 py-3 text-base font-bold shadow-lg shadow-school-primary/20"
+                      isLoading={isSaving}
+                    >
+                      Save Student Results
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+
+              {/* Sticky Mobile Action Bar */}
+              <div className="sm:hidden fixed bottom-0 left-0 right-0 p-4 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-2xl z-40 flex items-center justify-between">
+                <div>
+                  <p className="text-[10px] uppercase font-bold text-gray-500">{selectedStudentInfo?.fullName || 'Student'}</p>
+                  <p className="text-xs font-black text-gray-900">{scores.length} Subjects</p>
+                </div>
                 <Button
                   type="submit"
                   variant="primary"
-                  className="px-8 py-2.5 text-base"
+                  className="py-2.5 px-5 text-sm font-bold"
                   isLoading={isSaving}
                 >
                   Save Results
                 </Button>
               </div>
-            </div>
-          </Card>
-        </form>
-      )}
+            </form>
+          )}
 
-      {selectedStudent && scores.length === 0 && !isLoadingResults && (
-        <div className="bg-gray-50 border border-dashed border-gray-200 rounded-2xl p-12 text-center text-gray-500">
-          <svg className="w-12 h-12 mx-auto text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-          </svg>
-          <p className="font-semibold text-gray-600">No rows initialized yet</p>
-          <p className="text-sm text-gray-400 mt-1">Click &quot;Load Student Results&quot; to fetch from the sheets database.</p>
+          {selectedStudent && scores.length === 0 && !isLoadingResults && (
+            <div className="bg-gray-50 border border-dashed border-gray-200 rounded-2xl p-12 text-center text-gray-500">
+              <svg className="w-12 h-12 mx-auto text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+              </svg>
+              <p className="font-semibold text-gray-600">No rows loaded yet</p>
+              <p className="text-sm text-gray-400 mt-1">Click &quot;Load Student Marks&quot; to fetch from the server database.</p>
+            </div>
+          )}
         </div>
       )}
     </div>

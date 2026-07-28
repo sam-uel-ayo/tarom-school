@@ -116,55 +116,148 @@ function getSummaries() {
 }
 
 /**
- * Saves (overwrites) all subject results for a student in a specific term
+ * Returns all unique subjects recorded across term results
+ */
+function getSubjects() {
+  const subjectSet = {};
+  [1, 2, 3].forEach(term => {
+    const sheetName = TERM_SHEETS[term];
+    if (!sheetName) return;
+    try {
+      const sheet = getSheetByName(sheetName);
+      const values = sheet.getDataRange().getValues();
+      const startIndex = getSheetStartIndex(values);
+      for (let i = startIndex; i < values.length; i++) {
+        const sub = String(values[i][1] || '').trim();
+        if (sub) {
+          subjectSet[sub] = true;
+        }
+      }
+    } catch (e) {
+      // Ignore missing term sheet
+    }
+  });
+  return Object.keys(subjectSet).sort();
+}
+
+/**
+ * Saves subject results granularly without overwriting other teachers' subjects.
+ * Performs upsert (update if exists, append if new) on (studentId, subject) pair.
  */
 function saveResults(data) {
   const term = data.term;
-  const studentId = String(data.studentId).trim();
-  const subjects = data.subjects || []; // Array of { subject, test, note, assignment, exam, signatureBase64 }
+  const defaultStudentId = String(data.studentId || '').trim();
+  const subjects = data.subjects || []; // Array of { studentId?, subject, test, note, assignment, exam, signatureBase64 }
 
   const sheetName = TERM_SHEETS[term];
   if (!sheetName) throw new Error('Invalid term: ' + term);
 
   const sheet = getSheetByName(sheetName);
-  
-  // Find and remove existing rows for this student
   let values = sheet.getDataRange().getValues();
-  for (let i = values.length - 1; i >= 1; i--) {
-    if (String(values[i][0]).trim() === studentId) {
-      sheet.deleteRow(i + 1);
+  const startIndex = getSheetStartIndex(values);
+
+  // Map existing rows by studentId + "|||" + subject.toLowerCase() -> 1-based rowIndex
+  const rowMap = {};
+  for (let i = startIndex; i < values.length; i++) {
+    const rId = String(values[i][0] || '').trim();
+    const rSub = String(values[i][1] || '').trim().toLowerCase();
+    if (rId && rSub) {
+      rowMap[rId + '|||' + rSub] = i + 1; // 1-based row index
     }
   }
 
-  // Append new rows
-  let rowsWritten = 0;
+  let updatedCount = 0;
+  let insertedCount = 0;
+
   subjects.forEach(sub => {
-    // Basic calculation
+    const studentId = String(sub.studentId || defaultStudentId).trim();
+    const subject = String(sub.subject || '').trim();
+    if (!studentId || !subject) return;
+
     const test = Number(sub.test) || 0;
     const note = Number(sub.note) || 0;
     const assignment = Number(sub.assignment) || 0;
     const exam = Number(sub.exam) || 0;
     const caTotal = Math.min(40, test + note + assignment);
     const total = Math.min(100, caTotal + exam);
+    const signatureBase64 = String(sub.signatureBase64 || '').trim();
 
-    sheet.appendRow([
-      studentId,
-      String(sub.subject).trim(),
-      test,
-      note,
-      assignment,
-      caTotal,
-      exam,
-      total,
-      '', // Grade (to be updated by computeResults)
-      '', // Remark (to be updated by computeResults)
-      '', // Subject Position (to be updated by computeResults)
-      String(sub.signatureBase64 || '').trim()
-    ]);
-    rowsWritten++;
+    const key = studentId + '|||' + subject.toLowerCase();
+
+    if (rowMap[key]) {
+      // Update existing row
+      const rowIndex = rowMap[key];
+      const existingRow = values[rowIndex - 1] || [];
+      const grade = existingRow[8] || '';
+      const remark = existingRow[9] || '';
+      const subjectPosition = existingRow[10] || '';
+      const existingSig = existingRow[11] || '';
+
+      sheet.getRange(rowIndex, 1, 1, 12).setValues([[
+        studentId,
+        subject,
+        test,
+        note,
+        assignment,
+        caTotal,
+        exam,
+        total,
+        grade,
+        remark,
+        subjectPosition,
+        signatureBase64 || existingSig
+      ]]);
+      updatedCount++;
+    } else {
+      // Append new row
+      sheet.appendRow([
+        studentId,
+        subject,
+        test,
+        note,
+        assignment,
+        caTotal,
+        exam,
+        total,
+        '', // Grade
+        '', // Remark
+        '', // Subject Position
+        signatureBase64
+      ]);
+      insertedCount++;
+    }
   });
 
-  return { success: true, rowsWritten: rowsWritten };
+  return { success: true, updatedCount: updatedCount, insertedCount: insertedCount };
+}
+
+/**
+ * Deletes a specific subject result row for a student
+ */
+function deleteSubjectResult(data) {
+  const term = data.term;
+  const studentId = String(data.studentId || '').trim();
+  const subject = String(data.subject || '').trim().toLowerCase();
+
+  if (!studentId || !subject) {
+    throw new Error('studentId and subject are required');
+  }
+
+  const sheetName = TERM_SHEETS[term];
+  if (!sheetName) throw new Error('Invalid term: ' + term);
+
+  const sheet = getSheetByName(sheetName);
+  let values = sheet.getDataRange().getValues();
+
+  let deletedCount = 0;
+  for (let i = values.length - 1; i >= 1; i--) {
+    if (String(values[i][0]).trim() === studentId && String(values[i][1]).trim().toLowerCase() === subject) {
+      sheet.deleteRow(i + 1);
+      deletedCount++;
+    }
+  }
+
+  return { success: true, deletedCount: deletedCount };
 }
 
 /**

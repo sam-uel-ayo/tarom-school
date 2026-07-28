@@ -5,6 +5,7 @@ import Card from '../ui/Card';
 import Button from '../ui/Button';
 import TermSelector from '../staff/TermSelector';
 import Select from '../ui/Select';
+import { SCHOOL_CLASSES } from '../staff/ClassSelector';
 
 interface FeeItem {
   name: string;
@@ -12,11 +13,9 @@ interface FeeItem {
   active: boolean;
 }
 
-const CLASS_OPTIONS = [
-  { value: 'All Classes', label: 'All Classes (Default)' },
-  { value: 'JSS 1', label: 'JSS 1' },
-  { value: 'JSS 2', label: 'JSS 2' },
-  { value: 'JSS 3', label: 'JSS 3' },
+export const EXPANDED_CLASS_OPTIONS = [
+  { value: 'All Classes', label: 'All Classes (School-wide Default)' },
+  ...SCHOOL_CLASSES.map((c) => ({ value: c, label: c })),
 ];
 
 export default function FeeManager() {
@@ -60,8 +59,8 @@ export default function FeeManager() {
     loadFeeItems(term, selectedClass);
   }, [term, selectedClass]);
 
-  const handleAddItem = () => {
-    setItems([...items, { name: '', amount: '', active: true }]);
+  const handleAddItem = (presetName: string = '', presetAmount: string | number = '') => {
+    setItems([...items, { name: presetName, amount: presetAmount, active: true }]);
   };
 
   const handleRemoveItem = (index: number) => {
@@ -107,7 +106,7 @@ export default function FeeManager() {
 
       const data = await res.json();
       if (data.success) {
-        showToast(`Fees for Term ${term} (${selectedClass}) saved successfully.`, 'success');
+        showToast(`Fee schedule for Term ${term} (${selectedClass}) saved successfully!`, 'success');
         loadFeeItems(term, selectedClass);
       } else {
         showToast(data.error || 'Failed to save fee items.', 'error');
@@ -119,11 +118,13 @@ export default function FeeManager() {
     }
   };
 
+  const isAllClasses = selectedClass === 'All Classes';
+
   return (
     <div className="space-y-6">
       {toast && (
         <div
-          className={`fixed bottom-5 right-5 z-50 rounded-xl p-4 shadow-lg text-sm font-semibold transition-all duration-300 ${
+          className={`fixed bottom-5 right-5 z-50 rounded-xl p-4 shadow-xl text-sm font-bold transition-all duration-300 ${
             toast.type === 'success' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'
           }`}
         >
@@ -131,7 +132,38 @@ export default function FeeManager() {
         </div>
       )}
 
-      <Card title="Fees Manager for Next Term" subtitle="Configure class-specific or school-wide fee items to render on student report cards">
+      {/* Explanatory Banner Card (No Gradient) */}
+      <div className="bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl p-6 shadow-xs space-y-3">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 bg-slate-200/70 rounded-xl text-slate-700">
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <div>
+            <h3 className="text-base font-black text-slate-900 tracking-tight">Report Card Fee Schedule Manager</h3>
+            <p className="text-xs text-slate-500">
+              Configure fee breakdowns that automatically render on student result sheets & PDFs for upcoming terms.
+            </p>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl p-3.5 text-xs text-slate-600 space-y-1.5 border border-slate-200/80">
+          <p className="font-bold text-slate-900 flex items-center gap-1.5">
+            <span>📌 How Fee Visibility Works:</span>
+          </p>
+          <ul className="list-disc list-inside space-y-1 text-slate-600">
+            <li>
+              <strong>School-wide Fees ("All Classes"):</strong> Applies to <em>every student in the school</em> for the selected term unless overridden by a class fee.
+            </li>
+            <li>
+              <strong>Class-Specific Fees (e.g., "Primary 5" or "JSS 3"):</strong> Applies <em>only to students in that specific class</em> (great for graduation, lab, or class-level levies).
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <Card title="Fee Items Configuration" subtitle="Select term & target class to define Next Term's fee schedule">
         <form onSubmit={handleSave} className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
@@ -139,8 +171,8 @@ export default function FeeManager() {
             </div>
             <div>
               <Select
-                label="Target Class"
-                options={CLASS_OPTIONS}
+                label="Target Class Scope"
+                options={EXPANDED_CLASS_OPTIONS}
                 value={selectedClass}
                 onChange={(e) => setSelectedClass(e.target.value)}
                 disabled={isLoading || isSaving}
@@ -148,53 +180,83 @@ export default function FeeManager() {
             </div>
           </div>
 
+          {/* Live Scope Indicator Badge */}
+          <div className={`p-4 rounded-xl text-xs font-semibold border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 ${
+            isAllClasses 
+              ? 'bg-blue-50 border-blue-200 text-blue-900' 
+              : 'bg-purple-50 border-purple-200 text-purple-900'
+          }`}>
+            <div className="flex items-center gap-2">
+              <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${isAllClasses ? 'bg-blue-500' : 'bg-purple-500'}`}></span>
+              <span>
+                Report Card Target: <strong className="underline">{isAllClasses ? 'ALL Students School-wide' : `Students in ${selectedClass} Only`}</strong> (Term {term})
+              </span>
+            </div>
+            <span className="px-3 py-1 rounded-full text-xs font-black bg-white border shadow-xs text-gray-800">
+              Total Fee: ₦{calculateTotal().toLocaleString()}
+            </span>
+          </div>
+
           <div className="border-t border-gray-100 pt-6">
             <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
               <h4 className="text-sm font-bold text-gray-900">
-                Term {term} Fee Schedule ({selectedClass})
+                Term {term} Fee Items ({selectedClass})
               </h4>
-              <span className="text-sm font-semibold text-school-primary bg-green-50 px-3 py-1 rounded-full border border-green-200">
-                Preview Total: ₦{calculateTotal().toLocaleString()}
+              <span className="text-xs text-gray-500">
+                Check "Active" to include an item on student report sheets.
               </span>
             </div>
 
             {isLoading ? (
-              <div className="py-8 text-center text-sm text-gray-500 font-medium">Loading fee items...</div>
+              <div className="py-8 text-center text-sm text-gray-500 font-medium flex justify-center items-center gap-2">
+                <div className="w-5 h-5 border-2 border-school-primary border-t-transparent rounded-full animate-spin"></div>
+                <span>Loading fee items from server...</span>
+              </div>
             ) : (
               <div className="space-y-3">
                 {items.length === 0 ? (
-                  <div className="p-6 border border-dashed border-gray-200 rounded-xl text-center text-sm text-gray-400">
-                    No fee items configured for Term {term} ({selectedClass}). Click &quot;Add Fee Item&quot; to configure.
+                  <div className="p-8 border border-dashed border-gray-200 rounded-2xl text-center text-sm text-gray-500 space-y-2">
+                    <p className="font-bold text-gray-700">No fee items added yet for Term {term} ({selectedClass})</p>
+                    <p className="text-xs text-gray-400">Click &quot;+ Add Fee Item&quot; to configure fees.</p>
                   </div>
                 ) : (
                   items.map((item, index) => (
-                    <div key={index} className="flex items-center gap-3 bg-gray-50/70 p-3 rounded-xl border border-gray-200">
+                    <div
+                      key={index}
+                      className={`flex flex-col sm:flex-row items-stretch sm:items-center gap-3 p-3.5 rounded-xl border transition-all ${
+                        item.active
+                          ? 'bg-white border-gray-200 shadow-sm'
+                          : 'bg-gray-50/70 border-gray-200/60 opacity-60'
+                      }`}
+                    >
                       <div className="flex-1">
                         <input
                           type="text"
-                          placeholder="Fee Item Name (e.g. Tuition Fee, Exam Fee)"
+                          placeholder="Fee Item Name (e.g. Tuition Fee, Exam Fee, Bus Fee)"
                           value={item.name}
                           onChange={(e) => handleChangeItem(index, 'name', e.target.value)}
-                          className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-900 focus:border-school-primary focus:outline-none"
+                          className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm font-semibold text-gray-900 focus:border-school-primary focus:ring-2 focus:ring-school-primary/20 focus:outline-none"
                           disabled={isSaving}
                         />
                       </div>
-                      <div className="w-36">
+
+                      <div className="w-full sm:w-44">
                         <div className="relative">
-                          <span className="absolute left-3 top-2.5 text-gray-400 text-sm font-bold">₦</span>
+                          <span className="absolute left-3.5 top-2.5 text-gray-400 text-sm font-black">₦</span>
                           <input
                             type="number"
                             min="0"
                             placeholder="0"
                             value={item.amount}
                             onChange={(e) => handleChangeItem(index, 'amount', e.target.value)}
-                            className="w-full rounded-lg border border-gray-300 pl-7 pr-3 py-2 text-sm font-semibold text-gray-900 focus:border-school-primary focus:outline-none"
+                            className="w-full rounded-xl border border-gray-200 pl-8 pr-3.5 py-2.5 text-sm font-extrabold text-gray-900 focus:border-school-primary focus:ring-2 focus:ring-school-primary/20 focus:outline-none"
                             disabled={isSaving}
                           />
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 px-2">
-                        <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 cursor-pointer">
+
+                      <div className="flex items-center justify-between sm:justify-start gap-4 pt-1 sm:pt-0">
+                        <label className="flex items-center gap-2 text-xs font-bold text-gray-700 cursor-pointer bg-gray-50 sm:bg-transparent px-3 py-1.5 rounded-lg">
                           <input
                             type="checkbox"
                             checked={item.active}
@@ -204,34 +266,35 @@ export default function FeeManager() {
                           />
                           Active
                         </label>
+
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveItem(index)}
+                          disabled={isSaving}
+                          className="p-2 text-gray-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition-colors border border-transparent hover:border-red-200"
+                          title="Delete item"
+                        >
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                          </svg>
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveItem(index)}
-                        disabled={isSaving}
-                        className="p-2 text-gray-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition-colors"
-                        title="Delete item"
-                      >
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                      </button>
                     </div>
                   ))
                 )}
 
-                <div className="pt-2 flex items-center justify-between">
+                <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-3">
                   <button
                     type="button"
-                    onClick={handleAddItem}
+                    onClick={() => handleAddItem()}
                     disabled={isSaving}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition-all"
+                    className="w-full sm:w-auto inline-flex justify-center items-center gap-1.5 px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-xl text-xs font-bold transition-all border border-gray-200"
                   >
                     + Add Fee Item
                   </button>
 
-                  <Button type="submit" variant="primary" className="px-8" isLoading={isSaving}>
-                    Save Fees
+                  <Button type="submit" variant="primary" className="w-full sm:w-auto px-8 py-3 text-sm font-bold shadow-lg shadow-school-primary/20" isLoading={isSaving}>
+                    Save Fee Schedule ({selectedClass})
                   </Button>
                 </div>
               </div>
