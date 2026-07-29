@@ -52,25 +52,77 @@ export default function ClassSubjectMatrix({
   // Filter students for the chosen class
   const classStudents = students.filter((s) => s.className.toLowerCase() === selectedClass.toLowerCase());
 
-  // Automatically load existing results for this (Term, Class, Subject)
-  const handleLoadClassSubjectResults = async () => {
-    if (!selectedClass || selectedClass === 'ALL') {
-      showToast('Please select a specific class.', 'warning');
-      return;
-    }
-    if (!selectedSubject) {
-      showToast('Please select a subject.', 'warning');
+  // Auto-load class subject results when selections change
+  useEffect(() => {
+    if (!selectedClass || selectedClass === 'ALL' || !selectedSubject) {
+      setEntries([]);
+      setHasLoaded(false);
       return;
     }
 
+    let isMounted = true;
+
+    async function loadClassSubjectResults() {
+      try {
+        setIsLoading(true);
+        setHasLoaded(false);
+
+        const res = await fetch(`/api/sheets?action=getResults&term=${selectedTerm}`);
+        const data = await res.json();
+
+        if (!isMounted) return;
+
+        const existingMap: Record<string, any> = {};
+        if (Array.isArray(data)) {
+          data.forEach((r: any) => {
+            if (r.subject && r.subject.toLowerCase() === selectedSubject.toLowerCase()) {
+              existingMap[r.studentId] = r;
+            }
+          });
+        }
+
+        const initialEntries: StudentSubjectEntry[] = classStudents.map((s) => {
+          const match = existingMap[s.studentId];
+          return {
+            studentId: s.studentId,
+            fullName: s.fullName,
+            className: s.className,
+            test: match ? match.test : '',
+            note: match ? match.note : '',
+            assignment: match ? match.assignment : '',
+            exam: match ? match.exam : '',
+          };
+        });
+
+        let foundSig = '';
+        if (Array.isArray(data)) {
+          const sigMatch = data.find((r: any) => r.subject?.toLowerCase() === selectedSubject.toLowerCase() && r.signatureBase64);
+          if (sigMatch) foundSig = sigMatch.signatureBase64;
+        }
+
+        setEntries(initialEntries);
+        if (foundSig) setSignature(foundSig);
+        setHasLoaded(true);
+      } catch (e) {
+        showToast('Error loading class subject results.', 'error');
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    }
+
+    loadClassSubjectResults();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedTerm, selectedClass, selectedSubject, students.length]);
+
+  const handleManualRefresh = async () => {
+    if (!selectedClass || !selectedSubject) return;
     try {
       setIsLoading(true);
-      setHasLoaded(false);
-
-      // Fetch all results for the term
       const res = await fetch(`/api/sheets?action=getResults&term=${selectedTerm}`);
       const data = await res.json();
-
       const existingMap: Record<string, any> = {};
       if (Array.isArray(data)) {
         data.forEach((r: any) => {
@@ -79,9 +131,7 @@ export default function ClassSubjectMatrix({
           }
         });
       }
-
-      // Populate entries for all students in this class
-      const initialEntries: StudentSubjectEntry[] = classStudents.map((s) => {
+      setEntries(classStudents.map((s) => {
         const match = existingMap[s.studentId];
         return {
           studentId: s.studentId,
@@ -92,22 +142,10 @@ export default function ClassSubjectMatrix({
           assignment: match ? match.assignment : '',
           exam: match ? match.exam : '',
         };
-      });
-
-      // Find signature if available
-      let foundSig = '';
-      if (Array.isArray(data)) {
-        const sigMatch = data.find((r: any) => r.subject?.toLowerCase() === selectedSubject.toLowerCase() && r.signatureBase64);
-        if (sigMatch) foundSig = sigMatch.signatureBase64;
-      }
-
-      setEntries(initialEntries);
-      if (foundSig) setSignature(foundSig);
-      setHasLoaded(true);
-
-      showToast(`Loaded ${selectedSubject} entries for ${classStudents.length} students in ${selectedClass}.`, 'success');
+      }));
+      showToast('Refreshed student marks.', 'success');
     } catch (e) {
-      showToast('Error loading class subject results.', 'error');
+      showToast('Failed to refresh data.', 'error');
     } finally {
       setIsLoading(false);
     }
@@ -200,9 +238,9 @@ export default function ClassSubjectMatrix({
       {/* Selector Box */}
       <Card
         title="Class & Subject Selection (Batch Subject Mode)"
-        subtitle="Fill marks for an entire class for your specific subject"
+        subtitle="Selection automatically loads class students and their saved scores"
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
           <div>
             <TermSelector
               value={selectedTerm}
@@ -229,21 +267,20 @@ export default function ClassSubjectMatrix({
               disabled={isLoading || isSaving}
             />
           </div>
-
-          <div>
-            <Button
-              type="button"
-              variant="primary"
-              className="w-full h-[46px]"
-              onClick={handleLoadClassSubjectResults}
-              isLoading={isLoading}
-              disabled={isSaving || !selectedClass || !selectedSubject}
-            >
-              Load Class Students
-            </Button>
-          </div>
         </div>
       </Card>
+
+      {/* Skeleton Loading State */}
+      {isLoading && (
+        <Card title="Loading Class Students..." subtitle={`Fetching ${selectedSubject} scores for ${selectedClass}`}>
+          <div className="space-y-3 animate-pulse">
+            <div className="h-10 bg-gray-100 rounded-xl w-full"></div>
+            <div className="h-12 bg-gray-100 rounded-xl w-full"></div>
+            <div className="h-12 bg-gray-100 rounded-xl w-full"></div>
+            <div className="h-12 bg-gray-100 rounded-xl w-full"></div>
+          </div>
+        </Card>
+      )}
 
       {/* Results List / Form */}
       {hasLoaded && (
@@ -251,6 +288,20 @@ export default function ClassSubjectMatrix({
           <Card
             title={`${selectedSubject} — ${selectedClass}`}
             subtitle={`Term ${selectedTerm} | ${entries.length} Students Listed`}
+            headerAction={
+              <button
+                type="button"
+                onClick={handleManualRefresh}
+                disabled={isSaving || isLoading}
+                className="p-2 text-gray-500 hover:text-school-primary hover:bg-gray-100 rounded-xl transition-colors border border-gray-200 flex items-center gap-1 text-xs font-semibold"
+                title="Refresh class scores"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                <span className="hidden sm:inline">Refresh</span>
+              </button>
+            }
           >
             {entries.length === 0 ? (
               <div className="text-center py-10 text-gray-500 border border-dashed border-gray-200 rounded-xl">

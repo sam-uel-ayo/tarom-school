@@ -82,24 +82,75 @@ export default function ResultsForm() {
     ? students
     : students.filter((s) => s.className.toLowerCase() === selectedClassFilter.toLowerCase());
 
-  // Restore draft from local storage when student or term changes
+  // Auto-load results when selectedStudent or selectedTerm changes
   useEffect(() => {
-    if (!selectedStudent) return;
-    
-    const localKey = `results_${selectedStudent}_${selectedTerm}`;
-    const cached = localStorage.getItem(localKey);
-    
-    if (cached) {
+    if (!selectedStudent) {
+      setScores([]);
+      return;
+    }
+
+    let isMounted = true;
+
+    async function loadStudentResults() {
       try {
-        const parsed = JSON.parse(cached);
-        if (parsed.scores && parsed.scores.length > 0) {
-          setScores(parsed.scores);
-          if (parsed.signature) setSignature(parsed.signature);
+        setIsLoadingResults(true);
+        const res = await fetch(`/api/sheets?action=getResults&term=${selectedTerm}`);
+        const data = await res.json();
+
+        if (!isMounted) return;
+
+        if (Array.isArray(data)) {
+          const studentResults = data.filter((r: any) => r.studentId === selectedStudent);
+
+          if (studentResults.length > 0) {
+            const loadedScores: SubjectScore[] = studentResults.map((r: any) => ({
+              subject: r.subject,
+              test: r.test,
+              note: r.note,
+              assignment: r.assignment,
+              exam: r.exam,
+              isSaved: true,
+            }));
+
+            const firstWithSig = studentResults.find((r: any) => r.signatureBase64);
+            const loadedSig = firstWithSig ? firstWithSig.signatureBase64 : '';
+
+            setScores(loadedScores);
+            if (loadedSig) setSignature(loadedSig);
+          } else {
+            // Check local storage draft first
+            const localKey = `results_${selectedStudent}_${selectedTerm}`;
+            const cached = localStorage.getItem(localKey);
+            let restored = false;
+            if (cached) {
+              try {
+                const parsed = JSON.parse(cached);
+                if (parsed.scores && parsed.scores.length > 0) {
+                  setScores(parsed.scores);
+                  if (parsed.signature) setSignature(parsed.signature);
+                  restored = true;
+                }
+              } catch (e) {
+                // Bad cache
+              }
+            }
+            if (!restored) {
+              setScores([{ subject: '', test: '', note: '', assignment: '', exam: '', isSaved: false }]);
+            }
+          }
         }
       } catch (e) {
-        // Bad cache, ignore
+        showToast('Connection error while fetching results.', 'error');
+      } finally {
+        if (isMounted) setIsLoadingResults(false);
       }
     }
+
+    loadStudentResults();
+
+    return () => {
+      isMounted = false;
+    };
   }, [selectedStudent, selectedTerm]);
 
   // Save to localStorage on changes
@@ -125,7 +176,7 @@ export default function ResultsForm() {
   };
 
   const handleAddSubject = () => {
-    const updated = [...scores, { subject: '', test: '', note: '', assignment: '', exam: '' }];
+    const updated = [...scores, { subject: '', test: '', note: '', assignment: '', exam: '', isSaved: false }];
     setScores(updated);
     saveToLocal(updated, signature);
   };
@@ -137,7 +188,7 @@ export default function ResultsForm() {
     saveToLocal(updated, signature);
 
     // If removing an existing subject from server, call deleteSubjectResult
-    if (target.subject && selectedStudent) {
+    if (target.subject && selectedStudent && target.isSaved) {
       try {
         await fetch('/api/sheets', {
           method: 'POST',
@@ -156,49 +207,35 @@ export default function ResultsForm() {
     }
   };
 
-  // Load existing results from backend for selected student
-  const handleLoadResults = async () => {
-    if (!selectedStudent) {
-      showToast('Please select a student first.', 'error');
-      return;
-    }
-
+  const manualReload = async () => {
+    if (!selectedStudent) return;
     try {
       setIsLoadingResults(true);
       const res = await fetch(`/api/sheets?action=getResults&term=${selectedTerm}`);
       const data = await res.json();
-      
       if (Array.isArray(data)) {
         const studentResults = data.filter((r: any) => r.studentId === selectedStudent);
-        
         if (studentResults.length > 0) {
           const loadedScores: SubjectScore[] = studentResults.map((r: any) => ({
             subject: r.subject,
             test: r.test,
             note: r.note,
             assignment: r.assignment,
-            exam: r.exam
+            exam: r.exam,
+            isSaved: true,
           }));
-          
           const firstWithSig = studentResults.find((r: any) => r.signatureBase64);
           const loadedSig = firstWithSig ? firstWithSig.signatureBase64 : '';
-          
           setScores(loadedScores);
           if (loadedSig) setSignature(loadedSig);
-          
-          saveToLocal(loadedScores, loadedSig || signature);
-          showToast(`Loaded ${studentResults.length} subjects for student.`, 'success');
+          showToast(`Refreshed ${studentResults.length} subject records.`, 'success');
         } else {
-          // Initialize with 1 empty row
-          const defaultRows: SubjectScore[] = [{ subject: '', test: '', note: '', assignment: '', exam: '' }];
-          setScores(defaultRows);
-          showToast('No existing scores found for student. Started fresh row.', 'warning');
+          setScores([{ subject: '', test: '', note: '', assignment: '', exam: '', isSaved: false }]);
+          showToast('No saved records found for student.', 'warning');
         }
-      } else {
-        showToast('Failed to load existing results from server.', 'error');
       }
     } catch (e) {
-      showToast('Connection error while fetching results.', 'error');
+      showToast('Error refreshing student results.', 'error');
     } finally {
       setIsLoadingResults(false);
     }
@@ -278,6 +315,8 @@ export default function ResultsForm() {
 
       if (data.success) {
         showToast('Student subject scores saved successfully!', 'success');
+        // Update all scores to isSaved: true
+        setScores((prev) => prev.map((s) => ({ ...s, isSaved: true })));
         const localKey = `results_${selectedStudent}_${selectedTerm}`;
         localStorage.removeItem(localKey);
       } else {
@@ -292,6 +331,9 @@ export default function ResultsForm() {
 
   const selectedStudentInfo = students.find(s => s.studentId === selectedStudent);
   const availableClasses = Array.from(new Set(students.map((s) => s.className))).filter(Boolean);
+
+  const savedCount = scores.filter((s) => s.isSaved).length;
+  const newCount = scores.filter((s) => !s.isSaved).length;
 
   return (
     <div className="space-y-6">
@@ -347,12 +389,12 @@ export default function ResultsForm() {
       {activeTab === 'byStudent' && (
         <div className="space-y-6">
           {/* Selectors Card */}
-          <Card title="Student Selection Panel" subtitle="Identify the student and term to manage grades">
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end">
+          <Card title="Student Selection Panel" subtitle="Selecting a student automatically loads their subject records">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
               {isLoadingStudents ? (
-                <div className="col-span-4 flex justify-center py-4">
+                <div className="col-span-3 flex justify-center py-4">
                   <div className="h-6 w-6 animate-spin rounded-full border-2 border-school-primary border-t-transparent"></div>
-                  <span className="ml-2 text-sm text-gray-500">Loading student records...</span>
+                  <span className="ml-2 text-sm text-gray-500">Loading student directory...</span>
                 </div>
               ) : (
                 <>
@@ -383,55 +425,135 @@ export default function ResultsForm() {
                       disabled={isLoadingResults || isSaving}
                     />
                   </div>
-
-                  <div>
-                    <Button
-                      type="button"
-                      variant="primary"
-                      className="w-full h-[46px]"
-                      onClick={handleLoadResults}
-                      isLoading={isLoadingResults}
-                      disabled={!selectedStudent || isSaving}
-                    >
-                      Load Student Marks
-                    </Button>
-                  </div>
                 </>
               )}
             </div>
           </Card>
 
-          {/* Scores Input form */}
-          {selectedStudent && scores.length > 0 && (
+          {/* Skeleton Loader during auto-fetch */}
+          {isLoadingResults && (
+            <Card title="Loading Subject Records..." subtitle="Fetching saved marks from server database">
+              <div className="space-y-4 animate-pulse">
+                <div className="h-24 bg-gray-100 rounded-2xl w-full"></div>
+                <div className="h-24 bg-gray-100 rounded-2xl w-full"></div>
+                <div className="h-16 bg-gray-100 rounded-2xl w-full"></div>
+              </div>
+            </Card>
+          )}
+
+          {/* Scores Input Form (Auto-loaded) */}
+          {!isLoadingResults && selectedStudent && scores.length > 0 && (
             <form onSubmit={handleSaveResults} className="space-y-6 pb-20 sm:pb-0">
               <Card 
                 title={`Result Entry — ${selectedStudentInfo?.fullName || selectedStudent}`}
-                subtitle={`${selectedStudentInfo?.className || ''} | Term ${selectedTerm} Results`}
+                subtitle={`${selectedStudentInfo?.className || ''} | Term ${selectedTerm} Results (${savedCount} Saved, ${newCount} New)`}
                 headerAction={
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleAddSubject}
-                    disabled={isSaving}
-                    className="text-xs font-bold"
-                  >
-                    + Add Subject Row
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={manualReload}
+                      disabled={isSaving}
+                      className="p-2 text-gray-500 hover:text-school-primary hover:bg-gray-100 rounded-xl transition-colors border border-gray-200"
+                      title="Refresh records from server"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                      </svg>
+                    </button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleAddSubject}
+                      disabled={isSaving}
+                      className="text-xs font-bold"
+                    >
+                      + Add New Subject Row
+                    </Button>
+                  </div>
                 }
               >
-                <div className="space-y-4">
-                  {scores.map((score, index) => (
-                    <SubjectResultRow
-                      key={index}
-                      index={index}
-                      score={score}
-                      onChange={handleScoreChange}
-                      onRemove={handleRemoveSubject}
-                      disabled={isSaving}
-                      fetchedSubjects={fetchedSubjects}
-                    />
-                  ))}
+                <div className="space-y-6">
+                  {/* Section 1: Saved Subjects */}
+                  {savedCount > 0 && (
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between border-b border-emerald-100 pb-2">
+                        <div className="flex items-center gap-2">
+                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                          <h3 className="text-xs uppercase font-extrabold tracking-wider text-emerald-900">
+                            Recorded / Saved Subjects ({savedCount})
+                          </h3>
+                        </div>
+                        <span className="text-[11px] text-emerald-700 font-medium">
+                          Scores can be edited & updated
+                        </span>
+                      </div>
 
+                      <div className="space-y-4">
+                        {scores.map((score, index) => {
+                          if (!score.isSaved) return null;
+                          return (
+                            <SubjectResultRow
+                              key={`saved-${score.subject}-${index}`}
+                              index={index}
+                              score={score}
+                              onChange={handleScoreChange}
+                              onRemove={handleRemoveSubject}
+                              disabled={isSaving}
+                              fetchedSubjects={fetchedSubjects}
+                            />
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Section 2: New / Unsaved Subject Entries */}
+                  <div className="space-y-4">
+                    {newCount > 0 && (
+                      <div className="flex items-center justify-between border-b border-amber-100 pb-2 pt-2">
+                        <div className="flex items-center gap-2">
+                          <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                          <h3 className="text-xs uppercase font-extrabold tracking-wider text-amber-900">
+                            New Subject Entries ({newCount})
+                          </h3>
+                        </div>
+                        <span className="text-[11px] text-amber-700 font-medium">
+                          Select subject name and enter scores
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="space-y-4">
+                      {scores.map((score, index) => {
+                        if (score.isSaved) return null;
+                        return (
+                          <SubjectResultRow
+                            key={`new-${index}`}
+                            index={index}
+                            score={score}
+                            onChange={handleScoreChange}
+                            onRemove={handleRemoveSubject}
+                            disabled={isSaving}
+                            fetchedSubjects={fetchedSubjects}
+                          />
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleAddSubject}
+                      disabled={isSaving}
+                      className="w-full py-3 border-2 border-dashed border-gray-200 hover:border-school-primary hover:bg-school-primary/5 rounded-2xl text-xs font-bold text-gray-600 hover:text-school-primary transition-all flex items-center justify-center gap-2"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
+                      </svg>
+                      Add Another Subject Row
+                    </button>
+                  </div>
+
+                  {/* Teacher Signature */}
                   <div className="border-t border-gray-100 pt-6 mt-6">
                     <SignatureUpload
                       value={signature}
@@ -447,7 +569,7 @@ export default function ResultsForm() {
                       className="px-8 py-3 text-base font-bold shadow-lg shadow-school-primary/20"
                       isLoading={isSaving}
                     >
-                      Save Student Results
+                      Save All Student Results
                     </Button>
                   </div>
                 </div>
@@ -457,7 +579,7 @@ export default function ResultsForm() {
               <div className="sm:hidden fixed bottom-0 left-0 right-0 p-4 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-2xl z-40 flex items-center justify-between">
                 <div>
                   <p className="text-[10px] uppercase font-bold text-gray-500">{selectedStudentInfo?.fullName || 'Student'}</p>
-                  <p className="text-xs font-black text-gray-900">{scores.length} Subjects</p>
+                  <p className="text-xs font-black text-gray-900">{scores.length} Subjects ({savedCount} saved)</p>
                 </div>
                 <Button
                   type="submit"
@@ -471,13 +593,22 @@ export default function ResultsForm() {
             </form>
           )}
 
-          {selectedStudent && scores.length === 0 && !isLoadingResults && (
-            <div className="bg-gray-50 border border-dashed border-gray-200 rounded-2xl p-12 text-center text-gray-500">
-              <svg className="w-12 h-12 mx-auto text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          {!isLoadingResults && selectedStudent && scores.length === 0 && (
+            <div className="bg-gray-50 border border-dashed border-gray-200 rounded-2xl p-12 text-center text-gray-500 space-y-3">
+              <svg className="w-12 h-12 mx-auto text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
               </svg>
-              <p className="font-semibold text-gray-600">No rows loaded yet</p>
-              <p className="text-sm text-gray-400 mt-1">Click &quot;Load Student Marks&quot; to fetch from the server database.</p>
+              <p className="font-semibold text-gray-600">No subject records yet</p>
+              <Button type="button" variant="outline" onClick={handleAddSubject} className="text-xs font-bold">
+                + Add First Subject
+              </Button>
+            </div>
+          )}
+
+          {!selectedStudent && (
+            <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-10 text-center text-slate-500">
+              <p className="font-bold text-slate-700 text-sm">Please select a student above</p>
+              <p className="text-xs text-slate-400 mt-1">Their recorded subjects will load automatically.</p>
             </div>
           )}
         </div>
