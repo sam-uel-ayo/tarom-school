@@ -471,15 +471,15 @@ function buildReportCardHTML(student, results, summary, termNumber, feeItems, te
     <table style="width: 100%; border-collapse: collapse; text-align: center; font-size: 11px; margin-top: 20px;">
       <tr>
         <td style="width: 50%; vertical-align: bottom;">
-          <div style="height: 55px; margin-bottom: 5px;">
-            <img src="${SCHOOL_STAMP_BASE64}" style="max-height: 60px; max-width: 130px; object-fit: contain;" alt="School Stamp" />
+          <div style="height: 95px; margin-bottom: 5px; display: flex; align-items: center; justify-content: center;">
+            <img src="${SCHOOL_STAMP_BASE64}" style="max-height: 90px; max-width: 200px; object-fit: contain;" alt="School Stamp" />
           </div>
           <div style="border-top: 1px dashed #888; width: 65%; margin: 0 auto 3px auto;"></div>
           <b>School Stamp / Official Seal</b>
         </td>
         <td style="width: 50%; vertical-align: bottom;">
-          <div style="height: 55px; margin-bottom: 5px;">
-            <img src="${PRINCIPAL_SIG_BASE64}" style="max-height: 50px; max-width: 150px; object-fit: contain;" alt="Principal Signature" />
+          <div style="height: 115px; margin-bottom: 5px; display: flex; align-items: center; justify-content: center;">
+            <img src="${PRINCIPAL_SIG_BASE64}" style="max-height: 110px; max-width: 280px; object-fit: contain;" alt="Principal Signature" />
           </div>
           <div style="border-top: 1px solid #333; width: 65%; margin: 0 auto 3px auto;"></div>
           <b>Principal's Signature</b>

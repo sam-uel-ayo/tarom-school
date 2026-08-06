@@ -112,7 +112,7 @@ export default function StudentSummary({
                 <img
                   src="/principal-signature.png"
                   alt="Principal Signature"
-                  className="h-12 w-auto object-contain"
+                  className="h-28 w-auto object-contain"
                 />
                 <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mt-1 border-t border-gray-200 pt-1 px-3">
                   Principal's Signature
@@ -123,7 +123,7 @@ export default function StudentSummary({
                 <img
                   src="/school-stamp.png"
                   alt="Official School Stamp"
-                  className="h-16 w-auto object-contain"
+                  className="h-24 w-auto object-contain"
                 />
                 <span className="text-[10px] font-bold text-school-primary uppercase tracking-wider mt-1">
                   Official School Seal
