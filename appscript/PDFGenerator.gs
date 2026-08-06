@@ -5,6 +5,26 @@ const PRINCIPAL_SIG_BASE64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApoA
  * Generates a PDF report card for a single student and term, saves it to Drive,
  * and updates the Term_Summaries sheet with the URL.
  */
+/**
+ * Hardcoded default fee structure fallback
+ */
+function getDefaultFeeItems(term, className) {
+  const t = Number(term) || 1;
+  const cls = className || 'JSS 1';
+  if (t === 3) {
+    return [
+      { term: 3, className: cls, name: 'Tuition Fee', amount: 19000, active: true },
+      { term: 3, className: cls, name: 'Exam Fee', amount: 2500, active: true },
+      { term: 3, className: cls, name: 'Lesson Fee', amount: 2500, active: true }
+    ];
+  }
+  return [
+    { term: t, className: cls, name: 'Tuition Fee', amount: 17000, active: true },
+    { term: t, className: cls, name: 'Exam Fee', amount: 4000, active: true },
+    { term: t, className: cls, name: 'Lesson Fee', amount: 3000, active: true }
+  ];
+}
+
 function generatePDF(studentId, termNumber) {
   try {
     const studentIdStr = String(studentId).trim();
@@ -31,14 +51,13 @@ function generatePDF(studentId, termNumber) {
     }
     
     // Fetch Fee Items for targetTerm and targetClass (active only)
-    let allFeeItems = getFeeItems(targetTerm, targetClass);
-    if (!allFeeItems || allFeeItems.length === 0) {
-      allFeeItems = getFeeItems(termNumber, targetClass);
+    let feeItems = getFeeItems(targetTerm, targetClass);
+    if (!feeItems || feeItems.length === 0) {
+      feeItems = getFeeItems(termNumber, targetClass);
     }
-    if (!allFeeItems || allFeeItems.length === 0) {
-      allFeeItems = getFeeItems(0, targetClass);
+    if (!feeItems || feeItems.length === 0) {
+      feeItems = getDefaultFeeItems(targetTerm, targetClass);
     }
-    const feeItems = (allFeeItems || []).filter(f => f.active);
 
     // 4. Fetch Prior Term Results if Term >= 2 for Session Average computation
     let term1Results = [];

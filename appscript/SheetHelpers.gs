@@ -395,18 +395,38 @@ function getNextClass(currentClass) {
  * Returns fee items for a given term and optional class name from FeeItems tab.
  * Structure of FeeItems tab: Column A: Term, Column B: Class, Column C: Fee Item Name, Column D: Amount, Column E: Active
  */
+/**
+ * Hardcoded default fee structure fallback
+ */
+function getDefaultFeeItems(term, className) {
+  const t = Number(term) || 1;
+  const cls = className || 'JSS 1';
+  if (t === 3) {
+    return [
+      { term: 3, className: cls, name: 'Tuition Fee', amount: 19000, active: true },
+      { term: 3, className: cls, name: 'Exam Fee', amount: 2500, active: true },
+      { term: 3, className: cls, name: 'Lesson Fee', amount: 2500, active: true }
+    ];
+  }
+  return [
+    { term: t, className: cls, name: 'Tuition Fee', amount: 17000, active: true },
+    { term: t, className: cls, name: 'Exam Fee', amount: 4000, active: true },
+    { term: t, className: cls, name: 'Lesson Fee', amount: 3000, active: true }
+  ];
+}
+
 function getFeeItems(term, className) {
   let sheet;
   try {
     sheet = getSheetByName('FeeItems');
   } catch (e) {
-    return [];
+    return getDefaultFeeItems(term, className);
   }
   const values = sheet.getDataRange().getValues();
-  if (values.length === 0) return [];
+  if (!values || values.length === 0) return getDefaultFeeItems(term, className);
 
   const startIndex = getSheetStartIndex(values);
-  if (values.length <= startIndex) return [];
+  if (values.length <= startIndex) return getDefaultFeeItems(term, className);
 
   const targetTerm = Number(term);
   const targetClassLower = String(className || '').trim().toLowerCase();
@@ -420,7 +440,7 @@ function getFeeItems(term, className) {
     const rowClass = String(row[1] || 'All Classes').trim();
     const rowClassLower = rowClass.toLowerCase();
 
-    if (rowTerm === targetTerm) {
+    if (rowTerm === targetTerm || rowTerm === 0) {
       if (
         !targetClassLower ||
         rowClassLower === targetClassLower ||
@@ -433,12 +453,18 @@ function getFeeItems(term, className) {
           className: rowClass,
           name: String(row[2] || '').trim(),
           amount: Number(row[3]) || 0,
-          active: row[4] === true || String(row[4]).trim().toUpperCase() === 'TRUE'
+          active: row[4] === true || String(row[4]).trim().toUpperCase() === 'TRUE' || row[4] === 1
         });
       }
     }
   }
-  return items;
+
+  const activeItems = items.filter(f => f.active);
+  if (activeItems.length > 0) {
+    return activeItems;
+  }
+
+  return getDefaultFeeItems(term, className);
 }
 
 /**
