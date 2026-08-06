@@ -6,7 +6,6 @@ import TermSelector from './TermSelector';
 import ClassSelector from './ClassSelector';
 import SubjectResultRow, { SubjectScore } from './SubjectResultRow';
 import ClassSubjectMatrix from './ClassSubjectMatrix';
-import SignatureUpload from './SignatureUpload';
 import Card from '../ui/Card';
 import Button from '../ui/Button';
 
@@ -27,7 +26,6 @@ export default function ResultsForm() {
   const [selectedStudent, setSelectedStudent] = useState<string>('');
   const [selectedTerm, setSelectedTerm] = useState<number>(1);
   const [scores, setScores] = useState<SubjectScore[]>([]);
-  const [signature, setSignature] = useState<string>('');
 
   const [isLoadingStudents, setIsLoadingStudents] = useState<boolean>(true);
   const [isLoadingResults, setIsLoadingResults] = useState<boolean>(false);
@@ -112,11 +110,7 @@ export default function ResultsForm() {
               isSaved: true,
             }));
 
-            const firstWithSig = studentResults.find((r: any) => r.signatureBase64);
-            const loadedSig = firstWithSig ? firstWithSig.signatureBase64 : '';
-
             setScores(loadedScores);
-            if (loadedSig) setSignature(loadedSig);
           } else {
             // Check local storage draft first
             const localKey = `results_${selectedStudent}_${selectedTerm}`;
@@ -127,7 +121,6 @@ export default function ResultsForm() {
                 const parsed = JSON.parse(cached);
                 if (parsed.scores && parsed.scores.length > 0) {
                   setScores(parsed.scores);
-                  if (parsed.signature) setSignature(parsed.signature);
                   restored = true;
                 }
               } catch (e) {
@@ -154,12 +147,11 @@ export default function ResultsForm() {
   }, [selectedStudent, selectedTerm]);
 
   // Save to localStorage on changes
-  const saveToLocal = (updatedScores: SubjectScore[], updatedSig: string) => {
+  const saveToLocal = (updatedScores: SubjectScore[]) => {
     if (!selectedStudent) return;
     const localKey = `results_${selectedStudent}_${selectedTerm}`;
     localStorage.setItem(localKey, JSON.stringify({
       scores: updatedScores,
-      signature: updatedSig
     }));
   };
 
@@ -167,25 +159,20 @@ export default function ResultsForm() {
     const updated = [...scores];
     updated[index] = { ...updated[index], [field]: value };
     setScores(updated);
-    saveToLocal(updated, signature);
-  };
-
-  const handleSignatureChange = (base64: string) => {
-    setSignature(base64);
-    saveToLocal(scores, base64);
+    saveToLocal(updated);
   };
 
   const handleAddSubject = () => {
     const updated = [...scores, { subject: '', test: '', note: '', assignment: '', exam: '', isSaved: false }];
     setScores(updated);
-    saveToLocal(updated, signature);
+    saveToLocal(updated);
   };
 
   const handleRemoveSubject = async (index: number) => {
     const target = scores[index];
     const updated = scores.filter((_, i) => i !== index);
     setScores(updated);
-    saveToLocal(updated, signature);
+    saveToLocal(updated);
 
     // If removing an existing subject from server, call deleteSubjectResult
     if (target.subject && selectedStudent && target.isSaved) {
@@ -224,10 +211,7 @@ export default function ResultsForm() {
             exam: r.exam,
             isSaved: true,
           }));
-          const firstWithSig = studentResults.find((r: any) => r.signatureBase64);
-          const loadedSig = firstWithSig ? firstWithSig.signatureBase64 : '';
           setScores(loadedScores);
-          if (loadedSig) setSignature(loadedSig);
           showToast(`Refreshed ${studentResults.length} subject records.`, 'success');
         } else {
           setScores([{ subject: '', test: '', note: '', assignment: '', exam: '', isSaved: false }]);
@@ -297,7 +281,6 @@ export default function ResultsForm() {
         note: Number(s.note) || 0,
         assignment: Number(s.assignment) || 0,
         exam: Number(s.exam) || 0,
-        signatureBase64: signature
       }));
 
       const response = await fetch('/api/sheets', {
@@ -551,15 +534,6 @@ export default function ResultsForm() {
                       </svg>
                       Add Another Subject Row
                     </button>
-                  </div>
-
-                  {/* Teacher Signature */}
-                  <div className="border-t border-gray-100 pt-6 mt-6">
-                    <SignatureUpload
-                      value={signature}
-                      onChange={handleSignatureChange}
-                      disabled={isSaving}
-                    />
                   </div>
 
                   <div className="border-t border-gray-100 pt-6 mt-6 hidden sm:flex justify-end gap-3">

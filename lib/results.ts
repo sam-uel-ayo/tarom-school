@@ -23,6 +23,8 @@ export interface PublishedResult {
   timesOpened: string | number;
   teacherComment: string;
   principalComment: string;
+  nextTermBegins: string;
+  pdfUrl: string;
 }
 
 export async function fetchAllResults(): Promise<PublishedResult[]> {
@@ -79,6 +81,8 @@ export async function fetchAllResults(): Promise<PublishedResult[]> {
       timesOpened: values[19] || 0,
       teacherComment: values[20]?.trim() || '',
       principalComment: values[21]?.trim() || '',
+      nextTermBegins: values[22]?.trim() || '14th September 2026',
+      pdfUrl: values[23]?.trim() || '',
     });
   }
 

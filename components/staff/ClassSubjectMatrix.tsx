@@ -4,7 +4,6 @@ import React, { useState, useEffect } from 'react';
 import SubjectSelect from './SubjectSelect';
 import ClassSelector from './ClassSelector';
 import TermSelector from './TermSelector';
-import SignatureUpload from './SignatureUpload';
 import Card from '../ui/Card';
 import Button from '../ui/Button';
 
@@ -40,7 +39,6 @@ export default function ClassSubjectMatrix({
   const [selectedSubject, setSelectedSubject] = useState<string>('Mathematics');
 
   const [entries, setEntries] = useState<StudentSubjectEntry[]>([]);
-  const [signature, setSignature] = useState<string>('');
   
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
@@ -94,14 +92,7 @@ export default function ClassSubjectMatrix({
           };
         });
 
-        let foundSig = '';
-        if (Array.isArray(data)) {
-          const sigMatch = data.find((r: any) => r.subject?.toLowerCase() === selectedSubject.toLowerCase() && r.signatureBase64);
-          if (sigMatch) foundSig = sigMatch.signatureBase64;
-        }
-
         setEntries(initialEntries);
-        if (foundSig) setSignature(foundSig);
         setHasLoaded(true);
       } catch (e) {
         showToast('Error loading class subject results.', 'error');
@@ -206,7 +197,6 @@ export default function ClassSubjectMatrix({
         note: Number(entry.note) || 0,
         assignment: Number(entry.assignment) || 0,
         exam: Number(entry.exam) || 0,
-        signatureBase64: signature,
       }));
 
       const res = await fetch('/api/sheets', {
@@ -508,15 +498,6 @@ export default function ClassSubjectMatrix({
                       </div>
                     );
                   })}
-                </div>
-
-                {/* Signature Upload */}
-                <div className="border-t border-gray-100 pt-6 mt-6">
-                  <SignatureUpload
-                    value={signature}
-                    onChange={setSignature}
-                    disabled={isSaving}
-                  />
                 </div>
 
                 {/* Submit button (Desktop view) */}

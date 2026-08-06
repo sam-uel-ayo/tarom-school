@@ -11,6 +11,7 @@ interface StudentSummaryProps {
   timesOpened: string | number;
   teacherComment: string;
   principalComment: string;
+  nextTermBegins?: string;
 }
 
 export default function StudentSummary({
@@ -23,6 +24,7 @@ export default function StudentSummary({
   timesOpened,
   teacherComment,
   principalComment,
+  nextTermBegins,
 }: StudentSummaryProps) {
   return (
     <div className="space-y-6">
@@ -34,9 +36,15 @@ export default function StudentSummary({
             <h2 className="text-2xl font-black mt-1 leading-tight">{fullName}</h2>
             <p className="text-sm font-semibold text-white/80 mt-1">Class: {className} &nbsp;&bull;&nbsp; Guardian: {guardianName}</p>
           </div>
-          <div className="bg-white/10 backdrop-blur-md rounded-xl p-3 border border-white/10 self-start md:self-auto">
-            <span className="text-[10px] uppercase font-bold text-white/70">Session Academic</span>
-            <p className="text-sm font-bold text-school-secondary">2025/2026 Academic Year</p>
+          <div className="flex flex-wrap gap-3">
+            <div className="bg-white/10 backdrop-blur-md rounded-xl p-3 border border-white/10 self-start md:self-auto">
+              <span className="text-[10px] uppercase font-bold text-white/70">Next Term Begins</span>
+              <p className="text-sm font-bold text-school-secondary">{nextTermBegins || '14th September 2026'}</p>
+            </div>
+            <div className="bg-white/10 backdrop-blur-md rounded-xl p-3 border border-white/10 self-start md:self-auto">
+              <span className="text-[10px] uppercase font-bold text-white/70">Session Academic</span>
+              <p className="text-sm font-bold text-school-secondary">2025/2026 Academic Year</p>
+            </div>
           </div>
         </div>
       </div>
@@ -94,9 +102,35 @@ export default function StudentSummary({
         </Card>
 
         <Card title="Principal Endorsement">
-          <blockquote className="border-l-4 border-school-primary pl-4 py-1 italic text-gray-600 text-sm leading-relaxed">
-            &ldquo;{principalComment || 'Administrative endorsement will appear here after final verification.'}&rdquo;
-          </blockquote>
+          <div className="space-y-4">
+            <blockquote className="border-l-4 border-school-primary pl-4 py-1 italic text-gray-600 text-sm leading-relaxed">
+              &ldquo;{principalComment || 'Administrative endorsement will appear here after final verification.'}&rdquo;
+            </blockquote>
+
+            <div className="pt-4 border-t border-gray-100 flex items-center justify-around gap-4 flex-wrap">
+              <div className="flex flex-col items-center">
+                <img
+                  src="/principal-signature.png"
+                  alt="Principal Signature"
+                  className="h-12 w-auto object-contain"
+                />
+                <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mt-1 border-t border-gray-200 pt-1 px-3">
+                  Principal's Signature
+                </span>
+              </div>
+
+              <div className="flex flex-col items-center">
+                <img
+                  src="/school-stamp.png"
+                  alt="Official School Stamp"
+                  className="h-16 w-auto object-contain"
+                />
+                <span className="text-[10px] font-bold text-school-primary uppercase tracking-wider mt-1">
+                  Official School Seal
+                </span>
+              </div>
+            </div>
+          </div>
         </Card>
       </div>
     </div>

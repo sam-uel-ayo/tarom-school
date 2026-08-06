@@ -113,6 +113,7 @@ export default function ResultsPage() {
                     timesOpened={termProfile.timesOpened}
                     teacherComment={termProfile.teacherComment}
                     principalComment={termProfile.principalComment}
+                    nextTermBegins={termProfile.nextTermBegins}
                   />
 
                   {/* Grades sheet table */}

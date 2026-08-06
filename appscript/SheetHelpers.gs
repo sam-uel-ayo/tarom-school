@@ -548,7 +548,9 @@ function refreshPublishedData() {
         sum.timesPresent || 0,
         sum.timesOpened || 0,
         sum.teacherComment || '',
-        sum.principalComment || ''
+        sum.principalComment || '',
+        sum.nextTermBegins || '14th September 2026',
+        sum.pdfUrl || ''
       ]);
     });
   });
