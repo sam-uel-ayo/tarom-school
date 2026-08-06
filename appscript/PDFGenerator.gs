@@ -421,6 +421,9 @@ function buildReportCardHTML(student, results, summary, termNumber, feeItems, te
       </span>
     </div>
 
+    <!-- Page Break -->
+    <div style="page-break-after: always; break-after: page; clear: both;"></div>
+
     <!-- Fees & Comments Block -->
     <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 15px;">
       <tr>
