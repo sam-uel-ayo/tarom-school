@@ -468,20 +468,20 @@ function buildReportCardHTML(student, results, summary, termNumber, feeItems, te
     </table>
 
     <!-- Footer Signatures & Stamp -->
-    <table style="width: 100%; border-collapse: collapse; text-align: center; font-size: 11px; margin-top: 20px;">
+    <table style="width: 100%; border-collapse: collapse; text-align: center; font-size: 11px; margin-top: 30px;">
       <tr>
-        <td style="width: 50%; vertical-align: bottom;">
-          <div style="height: 95px; margin-bottom: 5px; display: flex; align-items: center; justify-content: center;">
-            <img src="${SCHOOL_STAMP_BASE64}" style="max-height: 90px; max-width: 200px; object-fit: contain;" alt="School Stamp" />
+        <td style="width: 50%; vertical-align: bottom; position: relative;">
+          <div style="margin-bottom: -18px; position: relative; z-index: 2;">
+            <img src="${SCHOOL_STAMP_BASE64}" style="max-height: 120px; max-width: 240px; object-fit: contain; display: block; margin: 0 auto;" alt="School Stamp" />
           </div>
-          <div style="border-top: 1px dashed #888; width: 65%; margin: 0 auto 3px auto;"></div>
+          <div style="border-top: 1px dashed #777; width: 65%; margin: 0 auto 4px auto; position: relative; z-index: 1;"></div>
           <b>School Stamp / Official Seal</b>
         </td>
-        <td style="width: 50%; vertical-align: bottom;">
-          <div style="height: 115px; margin-bottom: 5px; display: flex; align-items: center; justify-content: center;">
-            <img src="${PRINCIPAL_SIG_BASE64}" style="max-height: 110px; max-width: 280px; object-fit: contain;" alt="Principal Signature" />
+        <td style="width: 50%; vertical-align: bottom; position: relative;">
+          <div style="margin-bottom: -22px; position: relative; z-index: 2;">
+            <img src="${PRINCIPAL_SIG_BASE64}" style="max-height: 170px; max-width: 360px; object-fit: contain; display: block; margin: 0 auto;" alt="Principal Signature" />
           </div>
-          <div style="border-top: 1px solid #333; width: 65%; margin: 0 auto 3px auto;"></div>
+          <div style="border-top: 1px solid #222; width: 65%; margin: 0 auto 4px auto; position: relative; z-index: 1;"></div>
           <b>Principal's Signature</b>
         </td>
       </tr>

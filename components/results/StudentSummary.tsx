@@ -107,26 +107,30 @@ export default function StudentSummary({
               &ldquo;{principalComment || 'Administrative endorsement will appear here after final verification.'}&rdquo;
             </blockquote>
 
-            <div className="pt-4 border-t border-gray-100 flex items-center justify-around gap-4 flex-wrap">
-              <div className="flex flex-col items-center">
-                <img
-                  src="/principal-signature.png"
-                  alt="Principal Signature"
-                  className="h-28 w-auto object-contain"
-                />
-                <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mt-1 border-t border-gray-200 pt-1 px-3">
-                  Principal's Signature
+            <div className="pt-8 border-t border-gray-100 flex items-end justify-around gap-8 flex-wrap">
+              <div className="flex flex-col items-center relative">
+                <div className="-mb-5 relative z-10">
+                  <img
+                    src="/school-stamp.png"
+                    alt="Official School Stamp"
+                    className="h-28 sm:h-36 w-auto object-contain"
+                  />
+                </div>
+                <span className="text-[10px] font-bold text-school-primary uppercase tracking-wider border-t border-dashed border-gray-400 pt-1.5 px-8 relative z-0">
+                  Official School Seal
                 </span>
               </div>
 
-              <div className="flex flex-col items-center">
-                <img
-                  src="/school-stamp.png"
-                  alt="Official School Stamp"
-                  className="h-24 w-auto object-contain"
-                />
-                <span className="text-[10px] font-bold text-school-primary uppercase tracking-wider mt-1">
-                  Official School Seal
+              <div className="flex flex-col items-center relative">
+                <div className="-mb-7 relative z-10">
+                  <img
+                    src="/principal-signature.png"
+                    alt="Principal Signature"
+                    className="h-36 sm:h-48 w-auto object-contain scale-110"
+                  />
+                </div>
+                <span className="text-[10px] font-bold text-gray-700 uppercase tracking-wider border-t-2 border-gray-800 pt-1.5 px-10 relative z-0">
+                  Principal's Signature
                 </span>
               </div>
             </div>
