@@ -27,6 +27,96 @@ export interface PublishedResult {
   pdfUrl: string;
 }
 
+export interface FeeItem {
+  term: number;
+  className: string;
+  name: string;
+  amount: number;
+  active: boolean;
+}
+
+/**
+ * Determines the next promoted class for a student upon promotion (Term 3 -> Term 1 next session)
+ */
+export function getNextClass(currentClass: string): string {
+  if (!currentClass) return '';
+  const c = String(currentClass).trim();
+
+  const classOrder = [
+    'Creche', 'Toddler',
+    'Nursery 1', 'Nursery 2', 'Nursery 3',
+    'KG 1', 'KG 2',
+    'Primary 1', 'Primary 2', 'Primary 3', 'Primary 4', 'Primary 5', 'Primary 6',
+    'Basic 1', 'Basic 2', 'Basic 3', 'Basic 4', 'Basic 5', 'Basic 6', 'Basic 7', 'Basic 8', 'Basic 9',
+    'JSS 1', 'JSS 2', 'JSS 3',
+    'SSS 1', 'SSS 2', 'SSS 3'
+  ];
+
+  const idx = classOrder.findIndex((item) => item.toLowerCase() === c.toLowerCase());
+  if (idx !== -1 && idx < classOrder.length - 1) {
+    return classOrder[idx + 1];
+  }
+
+  const match = c.match(/^(.*?)\s*(\d+)$/);
+  if (match) {
+    const prefix = match[1];
+    const num = parseInt(match[2], 10);
+    return (prefix + ' ' + (num + 1)).trim();
+  }
+
+  return c;
+}
+
+/**
+ * Hardcoded default fee structure fallback matching PDFGenerator.gs & SheetHelpers.gs
+ */
+export function getDefaultFeeItems(term: number, className: string): FeeItem[] {
+  const t = Number(term) || 1;
+  const cls = className || 'All Classes';
+  if (t === 3) {
+    return [
+      { term: 3, className: cls, name: 'Tuition Fee', amount: 19000, active: true },
+      { term: 3, className: cls, name: 'Exam Fee', amount: 2500, active: true },
+      { term: 3, className: cls, name: 'Lesson Fee', amount: 2500, active: true },
+    ];
+  }
+  return [
+    { term: t, className: cls, name: 'Tuition Fee', amount: 17000, active: true },
+    { term: t, className: cls, name: 'Exam Fee', amount: 4000, active: true },
+    { term: t, className: cls, name: 'Lesson Fee', amount: 3000, active: true },
+  ];
+}
+
+/**
+ * Fetches fee items for a given term and class with fallback to defaults
+ */
+export async function fetchNextTermFees(term: number, className: string): Promise<FeeItem[]> {
+  try {
+    const res = await fetch(`/api/sheets?action=getFeeItems&term=${term}&className=${encodeURIComponent(className)}`);
+    if (!res.ok) {
+      return getDefaultFeeItems(term, className);
+    }
+    const data = await res.json();
+    if (Array.isArray(data) && data.length > 0) {
+      const activeItems = data
+        .filter((item: any) => item.active !== false && Boolean(item.name))
+        .map((item: any) => ({
+          term: Number(item.term) || term,
+          className: item.className || className,
+          name: String(item.name || '').trim(),
+          amount: Number(item.amount) || 0,
+          active: true,
+        }));
+      if (activeItems.length > 0) {
+        return activeItems;
+      }
+    }
+    return getDefaultFeeItems(term, className);
+  } catch (e) {
+    return getDefaultFeeItems(term, className);
+  }
+}
+
 export async function fetchAllResults(): Promise<PublishedResult[]> {
   const sheetUrl = process.env.NEXT_PUBLIC_SHEET_URL;
   if (!sheetUrl) {
