@@ -14,7 +14,7 @@ export default function ResultsPage() {
   const [studentId, setStudentId] = useState<string>('');
   
   const [studentResults, setStudentResults] = useState<PublishedResult[]>([]);
-  const [activeTerm, setActiveTerm] = useState<number>(1);
+  const [activeTerm, setActiveTerm] = useState<number>(3);
   
   const [feeItems, setFeeItems] = useState<FeeItem[]>([]);
   const [isFeeLoading, setIsFeeLoading] = useState<boolean>(false);
@@ -39,8 +39,9 @@ export default function ResultsPage() {
         setStudentId(matched[0].studentId);
         setStudentResults(matched);
         setIsAuthenticated(true);
-        // Default to first term or highest term available
-        setActiveTerm(1);
+        // Default to Third Term (3)
+        const hasThirdTerm = matched.some((r) => Number(r.term) === 3);
+        setActiveTerm(hasThirdTerm ? 3 : Number(matched[matched.length - 1].term) || 3);
       } else {
         setError('Student ID or PIN not found. Please check and try again.');
       }
@@ -55,7 +56,7 @@ export default function ResultsPage() {
     setIsAuthenticated(false);
     setStudentId('');
     setStudentResults([]);
-    setActiveTerm(1);
+    setActiveTerm(3);
     setError('');
   };
 
@@ -183,22 +184,24 @@ export default function ResultsPage() {
                     <SubjectTable results={termResults} />
                   </div>
 
-                  {/* Next Term Fees Schedule */}
-                  <div className="space-y-4 pt-2">
-                    <h3 className="text-lg font-bold text-gray-900">Next Term Financial & Resumption Information</h3>
-                    <NextTermFees
-                      feeItems={feeItems}
-                      targetTerm={targetTerm}
-                      targetTermTitle={targetTermTitle}
-                      targetClass={targetClass}
-                      isPromoted={isPromoted}
-                      nextTermBegins={nextTermBeginsDate}
-                      isLoading={isFeeLoading}
-                      pdfUrl={termProfile.pdfUrl}
-                      studentName={termProfile.fullName}
-                      studentId={studentId}
-                    />
-                  </div>
+                  {/* Next Term Fees Schedule - Only displayed for Third Term (Term 3) */}
+                  {activeTerm === 3 && (
+                    <div className="space-y-4 pt-2">
+                      <h3 className="text-lg font-bold text-gray-900">Next Term Financial & Resumption Information</h3>
+                      <NextTermFees
+                        feeItems={feeItems}
+                        targetTerm={targetTerm}
+                        targetTermTitle={targetTermTitle}
+                        targetClass={targetClass}
+                        isPromoted={isPromoted}
+                        nextTermBegins={nextTermBeginsDate}
+                        isLoading={isFeeLoading}
+                        pdfUrl={termProfile.pdfUrl}
+                        studentName={termProfile.fullName}
+                        studentId={studentId}
+                      />
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-10">
@@ -212,21 +215,23 @@ export default function ResultsPage() {
                     </p>
                   </div>
 
-                  {/* Even if subject scores are pending, provide Next Term Fees schedule for guidance */}
-                  <div className="space-y-4 pt-2 border-t border-gray-100">
-                    <h3 className="text-lg font-bold text-gray-900">Next Term Fees Schedule</h3>
-                    <NextTermFees
-                      feeItems={feeItems}
-                      targetTerm={targetTerm}
-                      targetTermTitle={targetTermTitle}
-                      targetClass={targetClass}
-                      isPromoted={isPromoted}
-                      nextTermBegins={nextTermBeginsDate}
-                      isLoading={isFeeLoading}
-                      studentName={baseProfile.fullName}
-                      studentId={studentId}
-                    />
-                  </div>
+                  {/* If Third Term scores are pending, provide Next Term Fees schedule for guidance */}
+                  {activeTerm === 3 && (
+                    <div className="space-y-4 pt-2 border-t border-gray-100">
+                      <h3 className="text-lg font-bold text-gray-900">Next Term Fees Schedule</h3>
+                      <NextTermFees
+                        feeItems={feeItems}
+                        targetTerm={targetTerm}
+                        targetTermTitle={targetTermTitle}
+                        targetClass={targetClass}
+                        isPromoted={isPromoted}
+                        nextTermBegins={nextTermBeginsDate}
+                        isLoading={isFeeLoading}
+                        studentName={baseProfile.fullName}
+                        studentId={studentId}
+                      />
+                    </div>
+                  )}
                 </div>
               )}
             </div>
