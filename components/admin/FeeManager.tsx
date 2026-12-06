@@ -24,6 +24,7 @@ export default function FeeManager() {
   const [items, setItems] = useState<FeeItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   const showToast = (message: string, type: 'success' | 'error') => {
@@ -34,7 +35,8 @@ export default function FeeManager() {
   const loadFeeItems = async (selectedTerm: number, targetClass: string) => {
     try {
       setIsLoading(true);
-      const res = await fetch(`/api/sheets?action=getFeeItems&term=${selectedTerm}&className=${encodeURIComponent(targetClass)}&includeInactive=true`);
+      setHasUnsavedChanges(false);
+      const res = await fetch(`/api/sheets?action=getFeeItems&term=${selectedTerm}&className=${encodeURIComponent(targetClass)}&includeInactive=true&exactClass=true`);
       const data = await res.json();
       if (Array.isArray(data)) {
         setItems(
@@ -61,16 +63,19 @@ export default function FeeManager() {
 
   const handleAddItem = (presetName: string = '', presetAmount: string | number = '') => {
     setItems([...items, { name: presetName, amount: presetAmount, active: true }]);
+    setHasUnsavedChanges(true);
   };
 
   const handleRemoveItem = (index: number) => {
     setItems(items.filter((_, i) => i !== index));
+    setHasUnsavedChanges(true);
   };
 
   const handleChangeItem = (index: number, field: keyof FeeItem, value: any) => {
     const updated = [...items];
     updated[index] = { ...updated[index], [field]: value };
     setItems(updated);
+    setHasUnsavedChanges(true);
   };
 
   const calculateTotal = () => {
@@ -294,9 +299,14 @@ export default function FeeManager() {
                   </button>
 
                   <Button type="submit" variant="primary" className="w-full sm:w-auto px-8 py-3 text-sm font-bold shadow-lg shadow-school-primary/20" isLoading={isSaving}>
-                    Save Fee Schedule ({selectedClass})
+                    {hasUnsavedChanges ? `Save Changes (${selectedClass})` : `Save Fee Schedule (${selectedClass})`}
                   </Button>
                 </div>
+                {hasUnsavedChanges && (
+                  <p className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 text-center sm:text-right">
+                    You have unsaved changes. Click &quot;Save Changes&quot; to update the Google Sheet.
+                  </p>
+                )}
               </div>
             )}
           </div>

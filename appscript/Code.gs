@@ -62,7 +62,12 @@ function doGet(e) {
     } else if (action === 'getSummaries') {
       result = getSummaries();
     } else if (action === 'getFeeItems') {
-      result = getFeeItems(e.parameter.term, e.parameter.className, e.parameter.includeInactive === 'true');
+      result = getFeeItems(
+        e.parameter.term,
+        e.parameter.className,
+        e.parameter.includeInactive === 'true',
+        e.parameter.exactClass === 'true'
+      );
     } else if (action === 'compute') {
       result = computeResults();
     } else if (action === 'generatePDF') {

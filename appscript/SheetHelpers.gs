@@ -415,7 +415,7 @@ function getDefaultFeeItems(term, className) {
   ];
 }
 
-function getFeeItems(term, className, includeInactive) {
+function getFeeItems(term, className, includeInactive, exactClass) {
   let sheet;
   try {
     sheet = getSheetByName('FeeItems');
@@ -440,22 +440,25 @@ function getFeeItems(term, className, includeInactive) {
     const rowClass = String(row[1] || 'All Classes').trim();
     const rowClassLower = rowClass.toLowerCase();
 
-    if (rowTerm === targetTerm || rowTerm === 0) {
-      if (
-        !targetClassLower ||
-        rowClassLower === targetClassLower ||
-        rowClassLower === 'all classes' ||
-        rowClassLower === 'all' ||
-        rowClassLower === ''
-      ) {
-        items.push({
-          term: rowTerm,
-          className: rowClass,
-          name: String(row[2] || '').trim(),
-          amount: Number(row[3]) || 0,
-          active: row[4] === true || String(row[4]).trim().toUpperCase() === 'TRUE' || row[4] === 1
-        });
-      }
+    const termMatches = exactClass ? (rowTerm === targetTerm) : (rowTerm === targetTerm || rowTerm === 0);
+    const classMatches = exactClass
+      ? (rowClassLower === targetClassLower || (targetClassLower === 'all classes' && (rowClassLower === 'all' || rowClassLower === '')))
+      : (
+          !targetClassLower ||
+          rowClassLower === targetClassLower ||
+          rowClassLower === 'all classes' ||
+          rowClassLower === 'all' ||
+          rowClassLower === ''
+        );
+
+    if (termMatches && classMatches) {
+      items.push({
+        term: rowTerm,
+        className: rowClass,
+        name: String(row[2] || '').trim(),
+        amount: Number(row[3]) || 0,
+        active: row[4] === true || String(row[4]).trim().toUpperCase() === 'TRUE' || row[4] === 1
+      });
     }
   }
 
@@ -478,9 +481,15 @@ function saveFeeItems(data) {
   }
 
   const values = sheet.getDataRange().getValues();
+  const startIndex = getSheetStartIndex(values);
+  const targetClassLower = className.toLowerCase();
   // Delete existing rows for this (term, className) in reverse
-  for (let i = values.length - 1; i >= 1; i--) {
-    if (Number(values[i][0]) === term && String(values[i][1]).trim().toLowerCase() === className.toLowerCase()) {
+  for (let i = values.length - 1; i >= startIndex; i--) {
+    const rowClassLower = String(values[i][1] || '').trim().toLowerCase();
+    const classMatches =
+      rowClassLower === targetClassLower ||
+      (targetClassLower === 'all classes' && (rowClassLower === 'all' || rowClassLower === ''));
+    if (Number(values[i][0]) === term && classMatches) {
       sheet.deleteRow(i + 1);
     }
   }
@@ -652,7 +661,8 @@ function getSheetStartIndex(values) {
     firstCell.includes('subject') ||
     firstCell.includes('score') ||
     firstCell.includes('min') ||
-    firstCell.includes('pin')
+    firstCell.includes('pin') ||
+    firstCell.includes('term')
   ) {
     return 1;
   }
