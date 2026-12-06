@@ -55,9 +55,6 @@ function generatePDF(studentId, termNumber) {
     if (!feeItems || feeItems.length === 0) {
       feeItems = getFeeItems(termNumber, targetClass);
     }
-    if (!feeItems || feeItems.length === 0) {
-      feeItems = getDefaultFeeItems(targetTerm, targetClass);
-    }
 
     // 4. Fetch Prior Term Results if Term >= 2 for Session Average computation
     let term1Results = [];

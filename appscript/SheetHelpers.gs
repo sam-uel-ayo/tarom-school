@@ -420,13 +420,13 @@ function getFeeItems(term, className) {
   try {
     sheet = getSheetByName('FeeItems');
   } catch (e) {
-    return getDefaultFeeItems(term, className);
+    return [];
   }
   const values = sheet.getDataRange().getValues();
-  if (!values || values.length === 0) return getDefaultFeeItems(term, className);
+  if (!values || values.length === 0) return [];
 
   const startIndex = getSheetStartIndex(values);
-  if (values.length <= startIndex) return getDefaultFeeItems(term, className);
+  if (values.length <= startIndex) return [];
 
   const targetTerm = Number(term);
   const targetClassLower = String(className || '').trim().toLowerCase();
@@ -459,12 +459,7 @@ function getFeeItems(term, className) {
     }
   }
 
-  const activeItems = items.filter(f => f.active);
-  if (activeItems.length > 0) {
-    return activeItems;
-  }
-
-  return getDefaultFeeItems(term, className);
+  return items.filter(f => f.active);
 }
 
 /**

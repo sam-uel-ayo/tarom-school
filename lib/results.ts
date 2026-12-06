@@ -88,17 +88,17 @@ export function getDefaultFeeItems(term: number, className: string): FeeItem[] {
 }
 
 /**
- * Fetches fee items for a given term and class with fallback to defaults
+ * Fetches fee items for a given term and class (returns empty array if none are configured)
  */
 export async function fetchNextTermFees(term: number, className: string): Promise<FeeItem[]> {
   try {
     const res = await fetch(`/api/sheets?action=getFeeItems&term=${term}&className=${encodeURIComponent(className)}`);
     if (!res.ok) {
-      return getDefaultFeeItems(term, className);
+      return [];
     }
     const data = await res.json();
-    if (Array.isArray(data) && data.length > 0) {
-      const activeItems = data
+    if (Array.isArray(data)) {
+      return data
         .filter((item: any) => item.active !== false && Boolean(item.name))
         .map((item: any) => ({
           term: Number(item.term) || term,
@@ -107,13 +107,10 @@ export async function fetchNextTermFees(term: number, className: string): Promis
           amount: Number(item.amount) || 0,
           active: true,
         }));
-      if (activeItems.length > 0) {
-        return activeItems;
-      }
     }
-    return getDefaultFeeItems(term, className);
+    return [];
   } catch (e) {
-    return getDefaultFeeItems(term, className);
+    return [];
   }
 }
 
