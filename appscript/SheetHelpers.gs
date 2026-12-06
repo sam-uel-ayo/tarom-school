@@ -415,7 +415,7 @@ function getDefaultFeeItems(term, className) {
   ];
 }
 
-function getFeeItems(term, className) {
+function getFeeItems(term, className, includeInactive) {
   let sheet;
   try {
     sheet = getSheetByName('FeeItems');
@@ -459,7 +459,7 @@ function getFeeItems(term, className) {
     }
   }
 
-  return items.filter(f => f.active);
+  return includeInactive ? items : items.filter(f => f.active);
 }
 
 /**

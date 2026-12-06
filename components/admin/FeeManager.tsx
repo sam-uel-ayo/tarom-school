@@ -34,7 +34,7 @@ export default function FeeManager() {
   const loadFeeItems = async (selectedTerm: number, targetClass: string) => {
     try {
       setIsLoading(true);
-      const res = await fetch(`/api/sheets?action=getFeeItems&term=${selectedTerm}&className=${encodeURIComponent(targetClass)}`);
+      const res = await fetch(`/api/sheets?action=getFeeItems&term=${selectedTerm}&className=${encodeURIComponent(targetClass)}&includeInactive=true`);
       const data = await res.json();
       if (Array.isArray(data)) {
         setItems(
