@@ -15,6 +15,8 @@ export default function PDFControls({ onRefreshTrigger }: PDFControlsProps) {
   const [isComputing, setIsComputing] = useState<boolean>(false);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [isArchiving, setIsArchiving] = useState<boolean>(false);
+  const [archiveBackup, setArchiveBackup] = useState<{ name: string; url: string; promotedCount: number } | null>(null);
 
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
@@ -91,6 +93,52 @@ export default function PDFControls({ onRefreshTrigger }: PDFControlsProps) {
     }
   };
 
+  const handleArchiveAndRollover = async () => {
+    const confirmArchive = window.confirm(
+      'ARCHIVE & START NEW SESSION (2026/2027):\n\n' +
+      'This will:\n' +
+      '1. Save a full backup copy of the current Google Sheet to "Tarom Archives" in Google Drive.\n' +
+      '2. Clear Term1_Results, Term2_Results, Term3_Results, Term_Summaries, and PublishedData.\n' +
+      '3. Promote all students in the Students tab to their next class.\n\n' +
+      'Are you sure you want to proceed?'
+    );
+    if (!confirmArchive) return;
+
+    try {
+      setIsArchiving(true);
+      setArchiveBackup(null);
+      const res = await fetch('/api/sheets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'archiveAndRollover',
+          archivedSessionLabel: '2025-2026',
+          promoteStudents: true,
+        }),
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        setArchiveBackup({
+          name: data.backupName || 'Session Archive',
+          url: data.backupUrl || '',
+          promotedCount: Number(data.promotedCount) || 0,
+        });
+        showMessage(
+          `Session archived! ${data.promotedCount || 0} students promoted and term sheets cleared for 2026/2027.`,
+          'success'
+        );
+        onRefreshTrigger();
+      } else {
+        showMessage(data.error || 'Archive and session rollover failed.', 'error');
+      }
+    } catch (err) {
+      showMessage('Network error during session archive and rollover.', 'error');
+    } finally {
+      setIsArchiving(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {message && (
@@ -114,7 +162,7 @@ export default function PDFControls({ onRefreshTrigger }: PDFControlsProps) {
               className="w-full mt-2"
               onClick={handleCompute}
               isLoading={isComputing}
-              disabled={isGenerating || isRefreshing}
+              disabled={isGenerating || isRefreshing || isArchiving}
             >
               Compute All Results
             </Button>
@@ -136,7 +184,7 @@ export default function PDFControls({ onRefreshTrigger }: PDFControlsProps) {
               className="w-full"
               onClick={handleGeneratePDFs}
               isLoading={isGenerating}
-              disabled={isComputing || isRefreshing}
+              disabled={isComputing || isRefreshing || isArchiving}
             >
               Generate Term {term} PDFs
             </Button>
@@ -155,13 +203,61 @@ export default function PDFControls({ onRefreshTrigger }: PDFControlsProps) {
               className="w-full mt-2"
               onClick={handleRefreshPublished}
               isLoading={isRefreshing}
-              disabled={isComputing || isGenerating}
+              disabled={isComputing || isGenerating || isArchiving}
             >
               Sync Public Database
             </Button>
           </div>
         </Card>
       </div>
+
+      {/* Session Archive & Rollover Section */}
+      <Card
+        title="4. Archive & Start New Session (2026/2027)"
+        subtitle="Backup the 2025/2026 Google Sheet to Drive, clear term scores/summaries, and promote students to their next class"
+      >
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1.5 text-xs text-gray-600 leading-relaxed max-w-2xl">
+            <p>
+              Run this once at the start of a new academic session. It creates a full copy of the spreadsheet inside{' '}
+              <span className="font-bold text-gray-800">Tarom Archives</span> on Google Drive, clears{' '}
+              <span className="font-mono text-[11px] bg-gray-100 px-1.5 py-0.5 rounded">Term1_Results</span>,{' '}
+              <span className="font-mono text-[11px] bg-gray-100 px-1.5 py-0.5 rounded">Term2_Results</span>,{' '}
+              <span className="font-mono text-[11px] bg-gray-100 px-1.5 py-0.5 rounded">Term3_Results</span>,{' '}
+              <span className="font-mono text-[11px] bg-gray-100 px-1.5 py-0.5 rounded">Term_Summaries</span>, and{' '}
+              <span className="font-mono text-[11px] bg-gray-100 px-1.5 py-0.5 rounded">PublishedData</span>, and promotes students to their next class.
+            </p>
+            {archiveBackup && (
+              <p className="text-green-700 font-semibold pt-1">
+                Backup created: {archiveBackup.name} ({archiveBackup.promotedCount} students promoted)
+                {archiveBackup.url && (
+                  <>
+                    {' '}—{' '}
+                    <a
+                      href={archiveBackup.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline font-bold hover:text-green-900"
+                    >
+                      Open Archive in Drive
+                    </a>
+                  </>
+                )}
+              </p>
+            )}
+          </div>
+          <Button
+            type="button"
+            variant="danger"
+            className="shrink-0"
+            onClick={handleArchiveAndRollover}
+            isLoading={isArchiving}
+            disabled={isComputing || isGenerating || isRefreshing}
+          >
+            Archive &amp; Start New Session
+          </Button>
+        </div>
+      </Card>
     </div>
   );
 }

@@ -575,7 +575,7 @@ function refreshPublishedData() {
         sum.timesOpened || 0,
         sum.teacherComment || '',
         sum.principalComment || '',
-        sum.nextTermBegins || '14th September 2026',
+        sum.nextTermBegins || 'To be announced',
         sum.pdfUrl || ''
       ]);
     });
@@ -662,4 +662,87 @@ function getSheetStartIndex(values) {
     return 1;
   }
   return 0;
+}
+
+/**
+ * Clears all data rows in a sheet while preserving its header row (if present).
+ */
+function clearSheetDataPreservingHeader(sheetName) {
+  const ss = SpreadsheetApp.openById(SHEET_ID);
+  const sheet = ss.getSheetByName(sheetName);
+  if (!sheet) return false;
+
+  const lastRow = sheet.getLastRow();
+  const lastCol = sheet.getLastColumn();
+  if (lastRow < 1 || lastCol < 1) return true;
+
+  const values = sheet.getDataRange().getValues();
+  const startIndex = getSheetStartIndex(values);
+
+  if (startIndex === 1) {
+    if (lastRow > 1) {
+      sheet.getRange(2, 1, lastRow - 1, lastCol).clearContent();
+    }
+  } else {
+    sheet.getRange(1, 1, lastRow, lastCol).clearContent();
+  }
+  return true;
+}
+
+/**
+ * Archives the current Google Sheet into Google Drive ("Tarom Archives"),
+ * clears term results, summaries, and PublishedData for the new session,
+ * and promotes students to their next class.
+ */
+function archiveAndRolloverSession(options) {
+  const opts = options || {};
+  const archivedLabel = String(opts.archivedSessionLabel || '2025-2026').trim();
+  const shouldPromote = opts.promoteStudents !== false;
+
+  // 1. Create a full backup copy of the spreadsheet in Drive -> Tarom Archives
+  const ss = SpreadsheetApp.openById(SHEET_ID);
+  const rootFolder = DriveApp.getFolderById(DRIVE_FOLDER_ID);
+  const archiveFolder = getOrCreateSubFolder(rootFolder, 'Tarom Archives');
+  const timestamp = formatDateTimeHelper(new Date()).replace(/[: ]/g, '-');
+  const backupName = ss.getName() + ' - Archive ' + archivedLabel + ' (' + timestamp + ')';
+  const backupFile = DriveApp.getFileById(SHEET_ID).makeCopy(backupName, archiveFolder);
+
+  // 2. Clear term results, Term_Summaries, and PublishedData (preserving headers)
+  const sheetsToClear = ['Term1_Results', 'Term2_Results', 'Term3_Results', 'Term_Summaries', 'PublishedData'];
+  const clearedSheets = [];
+  sheetsToClear.forEach(function (name) {
+    if (clearSheetDataPreservingHeader(name)) {
+      clearedSheets.push(name);
+    }
+  });
+
+  // 3. Auto-promote students in the Students tab
+  let promotedCount = 0;
+  if (shouldPromote) {
+    const studentsSheet = getSheetByName('Students');
+    const values = studentsSheet.getDataRange().getValues();
+    const startIndex = getSheetStartIndex(values);
+
+    if (values.length > startIndex) {
+      for (let i = startIndex; i < values.length; i++) {
+        if (!values[i][0]) continue;
+        const currentClass = String(values[i][2] || '').trim();
+        if (!currentClass) continue;
+        const nextClass = getNextClass(currentClass);
+        if (nextClass && nextClass !== currentClass) {
+          values[i][2] = nextClass;
+          promotedCount++;
+        }
+      }
+      studentsSheet.getRange(1, 1, values.length, values[0].length).setValues(values);
+    }
+  }
+
+  return {
+    success: true,
+    backupName: backupName,
+    backupUrl: backupFile.getUrl(),
+    clearedSheets: clearedSheets,
+    promotedCount: promotedCount
+  };
 }

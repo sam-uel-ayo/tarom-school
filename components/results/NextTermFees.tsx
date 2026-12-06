@@ -38,7 +38,7 @@ export default function NextTermFees({
       `Student: ${studentName || studentId || 'Student'}`,
       `Target Term: ${targetTermTitle}`,
       `Target Class: ${targetClass}${isPromoted ? ' (Promoted Class)' : ''}`,
-      `Resumption Date: ${nextTermBegins || '14th September 2026'}`,
+      `Resumption Date: ${nextTermBegins || 'To be announced'}`,
       `-----------------------------------------`,
       ...feeItems.map((item) => `${item.name}: ₦${Number(item.amount).toLocaleString()}`),
       `-----------------------------------------`,
@@ -90,7 +90,7 @@ export default function NextTermFees({
               Next Term Resumption
             </span>
             <p className="text-sm md:text-base font-extrabold text-school-secondary mt-0.5">
-              {nextTermBegins || '14th September 2026'}
+              {nextTermBegins || 'To be announced'}
             </p>
           </div>
         </div>

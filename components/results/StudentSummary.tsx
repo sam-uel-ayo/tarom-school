@@ -39,11 +39,11 @@ export default function StudentSummary({
           <div className="flex flex-wrap gap-3">
             <div className="bg-white/10 backdrop-blur-md rounded-xl p-3 border border-white/10 self-start md:self-auto">
               <span className="text-[10px] uppercase font-bold text-white/70">Next Term Begins</span>
-              <p className="text-sm font-bold text-school-secondary">{nextTermBegins || '14th September 2026'}</p>
+              <p className="text-sm font-bold text-school-secondary">{nextTermBegins || 'To be announced'}</p>
             </div>
             <div className="bg-white/10 backdrop-blur-md rounded-xl p-3 border border-white/10 self-start md:self-auto">
               <span className="text-[10px] uppercase font-bold text-white/70">Session Academic</span>
-              <p className="text-sm font-bold text-school-secondary">2025/2026 Academic Year</p>
+              <p className="text-sm font-bold text-school-secondary">2026/2027 Academic Year</p>
             </div>
           </div>
         </div>

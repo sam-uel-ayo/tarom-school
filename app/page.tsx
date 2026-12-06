@@ -96,7 +96,7 @@ export default function Home() {
               <div className="space-y-4">
                 <h4 className="text-xl font-bold text-school-primary">Admissions Open</h4>
                 <p className="text-sm text-gray-600 leading-relaxed">
-                  We are currently enrolling students for the 2025/2026 academic calendar. Start your child&apos;s journey of excellence today.
+                  We are currently enrolling students for the 2026/2027 academic calendar. Start your child&apos;s journey of excellence today.
                 </p>
                 <div className="pt-2">
                   <Link

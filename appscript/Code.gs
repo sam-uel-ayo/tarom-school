@@ -27,7 +27,7 @@ const SCHOOL_EMAIL = 'taromprivateschool@gmail.com';
 const SCHOOL_LOGO_URL = 'https://drive.google.com/uc?id=1YCoRe5yFoNYuAqVARWkluIZwKn5ZCLaU';
 const SCHOOL_PRIMARY_COLOR = '#006400';
 const SCHOOL_SECONDARY_COLOR = '#FFD700';
-const SESSION = '2025/2026';
+const SESSION = '2026/2027';
 
 const TERM_SHEETS = {
   1: 'Term1_Results',
@@ -40,6 +40,8 @@ function onOpen() {
   ui.createMenu('Tarom Portal')
     .addItem('Compute Results', 'computeResults')
     .addItem('Refresh Published Data', 'refreshPublishedData')
+    .addSeparator()
+    .addItem('Archive & Start New Session', 'archiveAndRolloverSession')
     .addToUi();
 }
 
@@ -104,6 +106,8 @@ function doPost(e) {
       result = saveComments(data);
     } else if (action === 'saveFeeItems') {
       result = saveFeeItems(data);
+    } else if (action === 'archiveAndRollover') {
+      result = archiveAndRolloverSession(data);
     } else {
       result = { success: false, error: 'Unknown action: ' + action };
     }

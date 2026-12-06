@@ -84,7 +84,7 @@ function generatePDF(studentId, termNumber) {
     };
 
     const lastSummaryWithNextTerm = (summaries || []).find(s => s.term === termNumber && s.nextTermBegins);
-    const nextTermBegins = summary.nextTermBegins || (lastSummaryWithNextTerm ? lastSummaryWithNextTerm.nextTermBegins : '') || '14th September 2026';
+    const nextTermBegins = summary.nextTermBegins || (lastSummaryWithNextTerm ? lastSummaryWithNextTerm.nextTermBegins : '') || 'To be announced';
 
     // 6. Build Report Card HTML
     const htmlContent = buildReportCardHTML(

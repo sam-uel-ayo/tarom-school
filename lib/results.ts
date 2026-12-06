@@ -171,7 +171,7 @@ export async function fetchAllResults(): Promise<PublishedResult[]> {
       timesOpened: values[19] || 0,
       teacherComment: values[20]?.trim() || '',
       principalComment: values[21]?.trim() || '',
-      nextTermBegins: values[22]?.trim() || '14th September 2026',
+      nextTermBegins: values[22]?.trim() || 'To be announced',
       pdfUrl: values[23]?.trim() || '',
     });
   }

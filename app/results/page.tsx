@@ -14,7 +14,7 @@ export default function ResultsPage() {
   const [studentId, setStudentId] = useState<string>('');
   
   const [studentResults, setStudentResults] = useState<PublishedResult[]>([]);
-  const [activeTerm, setActiveTerm] = useState<number>(3);
+  const [activeTerm, setActiveTerm] = useState<number>(1);
   
   const [feeItems, setFeeItems] = useState<FeeItem[]>([]);
   const [isFeeLoading, setIsFeeLoading] = useState<boolean>(false);
@@ -39,9 +39,9 @@ export default function ResultsPage() {
         setStudentId(matched[0].studentId);
         setStudentResults(matched);
         setIsAuthenticated(true);
-        // Default to Third Term (3)
-        const hasThirdTerm = matched.some((r) => Number(r.term) === 3);
-        setActiveTerm(hasThirdTerm ? 3 : Number(matched[matched.length - 1].term) || 3);
+        // Default to First Term (1) for the new session
+        const hasFirstTerm = matched.some((r) => Number(r.term) === 1);
+        setActiveTerm(hasFirstTerm ? 1 : Number(matched[matched.length - 1].term) || 1);
       } else {
         setError('Student ID or PIN not found. Please check and try again.');
       }
@@ -56,7 +56,7 @@ export default function ResultsPage() {
     setIsAuthenticated(false);
     setStudentId('');
     setStudentResults([]);
-    setActiveTerm(3);
+    setActiveTerm(1);
     setError('');
   };
 
@@ -79,7 +79,7 @@ export default function ResultsPage() {
   const studentClassName = termProfile.className || baseProfile.className || '';
   const targetClass = isPromoted ? getNextClass(studentClassName) : studentClassName;
   const targetTermTitle = termNames[activeTerm] || `Term ${targetTerm}`;
-  const nextTermBeginsDate = termProfile.nextTermBegins || baseProfile.nextTermBegins || '14th September 2026';
+  const nextTermBeginsDate = termProfile.nextTermBegins || baseProfile.nextTermBegins || 'To be announced';
 
   // Load fee items for target term and class
   useEffect(() => {
